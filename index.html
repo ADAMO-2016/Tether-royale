@@ -87,6 +87,14 @@
   #toast { position:fixed; top:calc(60px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:#0b0618; border:3px solid var(--accent);
     border-radius:6px; padding:8px 14px; font-size:15px; opacity:0; pointer-events:none; transition:opacity .25s; z-index:30; max-width:92vw; text-align:center; }
   #toast.on { opacity:1; }
+  #tut { position:fixed; top:calc(54px + env(safe-area-inset-top)); left:8px; right:8px; max-width:520px; margin:0 auto; z-index:7;
+    background:rgba(42,27,77,.95); border:3px solid var(--line); border-radius:6px; box-shadow:0 5px 0 var(--line); padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  #tut .tt { color:var(--accent); font-size:18px; }
+  #tut .tx { font-size:15px; line-height:1.55; font-weight:600; }
+  #tut .dots { display:flex; gap:6px; } #tut .dots i { width:12px; height:12px; background:#160e2b; border:2px solid var(--line); }
+  #tut .dots i.on { background:var(--green); } #tut .dots i.cur { background:var(--accent); }
+  @keyframes pulse { 0%,100% { transform:scale(1); box-shadow:0 4px 0 var(--line), 0 0 0 0 rgba(255,210,63,.7); } 50% { transform:scale(1.03); box-shadow:0 4px 0 var(--line), 0 0 0 9px rgba(255,210,63,0); } }
+  button.pulse { animation:pulse 1.4s infinite; }
   #modal { z-index:20; }
   #over { z-index:15; }
   .stat { display:flex; justify-content:space-between; padding:6px 2px; border-bottom:2px dashed rgba(255,255,255,.12); }
@@ -103,6 +111,12 @@
 </div>
 <button id="dashBtn" class="hidden" aria-label="Dash"><i></i><span>DASH ⚡</span></button>
 <div id="hint" class="hidden">اسحب بإصبعك أو استخدم الأسهم/WASD للحركة — Space للاندفاع</div>
+<div id="tut" class="hidden">
+  <div class="tt" id="tutTitle"></div>
+  <div class="tx" id="tutText"></div>
+  <div class="dots" id="tutDots"></div>
+  <button id="tutNext" class="alt sm">تخطي الخطوة ⏭</button>
+</div>
 <div id="banner"></div>
 <div id="toast"></div>
 
@@ -134,6 +148,7 @@
       </div>
       <div class="status" id="netStatus"></div>
     </div>
+    <button id="tutBtn" class="full pulse">📖 Tutorial</button>
     <button id="soloBtn" class="good full">🤖 لعب فردي (موجات)</button>
     <div class="panel">
       <div class="row">
@@ -337,20 +352,36 @@ MASK.shield = (() => { const m = new Uint8Array(256); for (let y = 0; y < 16; y+
 
 function paint(g, mask, color) { g.fillStyle = color; for (let i = 0; i < 256; i++) if (mask[i]) g.fillRect(i & 15, i >> 4, 1, 1); }
 const lookCache = new Map();
-function lookCanvas(look) {
-  const key = [look.skin, look.hair, look.shirt, look.pants].join("|");
+// أنيميشن الركض: أطراف مستقيمة — الساق المرفوعة ترتفع بكسلًا، والذراعان تتبادلان الطول (إطار 1 و2)
+function animMask(m, frame, legs, arms) {
+  const o = new Uint8Array(256);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    if (!m[y * 16 + x]) continue;
+    if (arms && y >= 9 && y <= 11 && (x <= 3 || x >= 12)) {
+      const left = x <= 3, down = left ? frame === 1 : frame === 2, up = left ? frame === 2 : frame === 1;
+      if (y === 11) { if (up) continue; if (down) o[12 * 16 + x] = 1; }
+    }
+    let ny = y;
+    if (legs && y >= 13 && ((x < 8 && frame === 1) || (x >= 8 && frame === 2))) ny = y - 1;
+    o[ny * 16 + x] = 1;
+  }
+  return o;
+}
+function lookCanvas(look, frame = 0) {
+  const key = [look.skin, look.hair, look.shirt, look.pants, frame].join("|");
   let c = lookCache.get(key); if (c) return c;
   c = document.createElement("canvas"); c.width = 16; c.height = 16;
   const g = c.getContext("2d");
   const sk = byId("skin", look.skin) || CAT.skin[0];
   // 1) البشرة + أساسيات (فانيلة وشورت رمادي عند الإزالة) + العيون والحذاء
-  paint(g, MASK.head, sk.c); paint(g, MASK.arms, sk.c); paint(g, MASK.legs, sk.c);
+  const A = (m, legs, arms) => frame ? animMask(m, frame, legs, arms) : m;
+  paint(g, MASK.head, sk.c); paint(g, A(MASK.arms, false, true), sk.c); paint(g, A(MASK.legs, true, false), sk.c);
   paint(g, MASK.baseShirt, "#e6e6ee"); paint(g, MASK.baseShorts, "#b4b4c2");
-  paint(g, MASK.eyes, "#1b1230"); paint(g, MASK.shoes, "#2b2b3a");
+  paint(g, MASK.eyes, "#1b1230"); paint(g, A(MASK.shoes, true, false), "#2b2b3a");
   // 2) البنطلون  3) القميص  4) الشعر
-  const pa = byId("pants", look.pants); if (pa) paint(g, MASK.pants[pa.st], pa.c);
-  paint(g, MASK.shoes, "#2b2b3a");
-  const sh = byId("shirt", look.shirt); if (sh) paint(g, MASK.shirt[sh.st], sh.c);
+  const pa = byId("pants", look.pants); if (pa) paint(g, A(MASK.pants[pa.st], pa.st === "long", false), pa.c);
+  paint(g, A(MASK.shoes, true, false), "#2b2b3a");
+  const sh = byId("shirt", look.shirt); if (sh) paint(g, A(MASK.shirt[sh.st], false, true), sh.c);
   const ha = byId("hair", look.hair); if (ha) paint(g, MASK.hair[ha.st], ha.c);
   lookCache.set(key, c); return c;
 }
@@ -362,7 +393,7 @@ function drawLookTo(canvas, look) {
 
 /* ======================== 4) الحفظ والاقتصاد ======================== */
 const LS_KEY = "tether_royale_save_v1";
-const save = { name: "", look: makeLook("boy"), owned: [], coins: 0, synced: 0, picked: false, dirty: false };
+const save = { name: "", look: makeLook("boy"), owned: [], coins: 0, synced: 0, picked: false, dirty: false, tutDone: false };
 function loadLocal() {
   try {
     const s = JSON.parse(localStorage.getItem(LS_KEY) || "null");
@@ -371,7 +402,7 @@ function loadLocal() {
       if (s.look) save.look = { char: s.look.char || null, skin: s.look.skin || "sk_light", hair: s.look.hair ?? null, shirt: s.look.shirt ?? null, pants: s.look.pants ?? null };
       save.owned = Array.isArray(s.owned) ? s.owned.filter(x => typeof x === "string").slice(0, 80) : [];
       save.coins = Math.max(0, Number(s.coins) | 0); save.synced = Math.max(0, Number(s.synced) | 0);
-      save.picked = !!s.picked; save.dirty = !!s.dirty;
+      save.picked = !!s.picked; save.dirty = !!s.dirty; save.tutDone = !!s.tutDone;
     }
   } catch (e) { /* التخزين المحلي غير متاح */ }
 }
@@ -538,6 +569,13 @@ const Game = {
     G = baseState("solo", [me], me); G.count = 2.2; G.wave = 0; G.breakT = 0; G.waveCleared = true; G.waveT0 = 0;
     UI.enterGame(); banner("استعد!", 1.6);
   },
+  startTutorial() {
+    const me = makeEnt("me", save.name || "أنا", save.look, "me", CX - 25, CY);
+    const bd = makeEnt("dummy", "دمية", makeLook("robot"), "bot", CX + 30, CY, { btype: "dummy", maxv: 40 });
+    G = baseState("tutorial", [me, bd], me); G.count = 0.6; G.step = 0;
+    G.tutHits = 0; G.tutMoved = 0; G.tutRed = false; G.tutKilled = false; G.px = me.x; G.py = me.y; G.dummyRespawn = 0;
+    UI.enterGame(); $("hint").classList.remove("hidden"); Tut.show(0);
+  },
   startMulti(data) {
     const r = Net.room; const uids = data.uids || []; if (!r) return;
     r.seenStart = data.startAt;
@@ -588,12 +626,19 @@ function baseState(mode, ents, me) {
   return { mode, ents, me, t: 0, anim: 0, count: 3, lastCount: 99, started: false, over: false, links: [], parts: [],
     shake: 0, kills: 0, earned: 0, zoneR: C.R0, wave: 0, rewarded: false, endT: 0 };
 }
-function reward(n, why) { if (!G) return; G.earned += n; addCoins(n); UI.toast("+" + n + " 🪙 " + (why || "")); }
+function reward(n, why) { if (!G || G.mode === "tutorial") return; G.earned += n; addCoins(n); UI.toast("+" + n + " 🪙 " + (why || "")); }
 
 function burst(x, y, color, n) { if (!G) return; for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), s = rnd(30, 120); G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: rnd(.25, .6), c: color, z: rnd(1.5, 3) }); } }
 
 function kill(e, by) {
-  if (!e.alive) return; e.alive = false; e.deathBy = by || "";
+  if (!e.alive) return;
+  if (G.mode === "tutorial") {                       // في التعليم لا أحد يموت فعليًا
+    burst(e.x, e.y, "#ffd23f", 14);
+    if (e.kind === "me") { e.x = CX; e.y = CY; e.vx = e.vy = 0; e.shield = 2; e.outT = 0; banner("حاول مرة أخرى 💪", 1); }
+    else { e.alive = false; G.dummyRespawn = 1.2; if (G.step >= 3) G.tutKilled = true; }
+    return;
+  }
+  e.alive = false; e.deathBy = by || "";
   burst(e.x, e.y, "#ffd23f", 16); G.shake = Math.max(G.shake, 7);
   if (e.kind === "me") Net.tick(e, true);
   if (e.kind === "bot" && by === G.me.id) { G.kills++; reward(REWARD.botKill, "إقصاء " + e.name); }
@@ -616,6 +661,7 @@ function applyHit(att, vic, power) {
   const dx = vic.x - att.x, dy = vic.y - att.y, d = Math.hypot(dx, dy) || 1;
   const kb = (200 * Math.sqrt(att.m) * power) / vic.m;
   att.hitCd[vic.id] = 0.5;
+  if (G.mode === "tutorial" && att.kind === "me" && vic.id === "dummy") G.tutHits++;
   if (vic.kind === "remote") Net.sendHit(vic.id, dx / d * kb, dy / d * kb);
   else { vic.vx += dx / d * kb; vic.vy += dy / d * kb; vic.lastBy = att.id; vic.lastByT = G.t; }
   att.vx *= 0.35; att.vy *= 0.35; att.dashT = Math.min(att.dashT, 0.05);
@@ -659,6 +705,7 @@ function moveEnt(e, dt, ix, iy) {
 
 // الذكاء الاصطناعي: مندفع / مخادع / ثقيل
 function botAI(e, dt) {
+  if (e.btype === "dummy") return [0, 0];
   const tg = G.me.alive ? G.me : G.ents.find(q => q.alive && q.kind !== "bot");
   if (!tg) return [0, 0];
   const dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, ai = e.ai, sp = 1 + 0.04 * G.wave;
@@ -717,6 +764,7 @@ function update(dt) {
   for (const e of G.ents) tickTimers(e, dt);
   // الدائرة
   if (G.mode === "multi") G.zoneR = Math.max(C.RMIN, C.R0 - 2 * G.t);
+  else if (G.mode === "tutorial") G.zoneR = G.step === 3 ? Math.max(55, G.zoneR - 6 * dt) : C.R0;
   else if (G.ents.some(e => e.kind === "bot" && e.alive)) G.zoneR = Math.max(50, C.R0 - (G.t - G.waveT0) * (2.2 + 0.12 * G.wave));
   // الإدخال والذكاء الاصطناعي
   const [ix, iy] = readInput(); if (me.alive && (ix || iy)) { me.fx = ix; me.fy = iy; }
@@ -742,6 +790,8 @@ function update(dt) {
       if (!G.waveCleared) { G.waveCleared = true; G.breakT = 2.2; reward(10 + 5 * G.wave, "اكتملت الموجة " + G.wave); banner("اكتملت الموجة " + G.wave + "!", 1.6); me.shield = Math.max(me.shield, 1.5); }
       G.breakT -= dt; if (G.breakT <= 0) startWave(G.wave + 1);
     }
+  } else if (G.mode === "tutorial") {
+    tutUpdate(dt);
   } else {
     const humans = G.ents.filter(e => e.alive);
     if (G.t > 2 && humans.length <= 1) finish(humans[0] === me);
@@ -749,6 +799,36 @@ function update(dt) {
   }
   updateParts(dt);
   if (G.mode === "multi") Net.tick(me, false);
+}
+const TUT = [
+  { t: "1️⃣ الحركة", x: "اسحب بإصبعك على الشاشة (أو استخدم الأسهم / WASD) لتحريك شخصيتك. جرّب الآن!", done: g => g.tutMoved > 45 },
+  { t: "2️⃣ الحبل", x: "الحبل يربطك باللاعبين الآخرين. ابتعد عن الروبوت وراقب لون الحبل: 🟢 آمن ← 🟡 مشدود ← 🔴 خطر! عند الأحمر الحبل يقذفك.", done: g => g.tutRed },
+  { t: "3️⃣ الاندفاع DASH", x: "اقترب من الروبوت واضغط زر DASH (أو Space) لتصدمه وتقذفه بعيدًا. الاندفاع يحتاج ثانية ليشحن من جديد.", done: g => g.tutHits >= 1 },
+  { t: "4️⃣ الدائرة", x: "الدائرة تصغر مع الوقت، ومن يبقى خارجها أكثر من ثانية يُقصى. ادفع الروبوت بالاندفاع حتى يخرج منها!", done: g => g.tutKilled },
+  { t: "5️⃣ العملات والمتجر", x: "كل إقصاء وفوز يعطيك 🪙 عملات. اشترِ بها شعرًا وقمصانًا وبناطيل وألوان بشرة وشخصيات من «المتجر»، وألبسها أو أزلها من «أغراضي». ولعب الأصدقاء: أنشئ غرفة وشارك الكود (من 2 إلى 6 لاعبين). بالتوفيق! 🎉", final: true }
+];
+const Tut = {
+  show(i) {
+    const s = TUT[i]; $("tut").classList.remove("hidden"); $("tutTitle").textContent = s.t; $("tutText").textContent = s.x;
+    $("tutNext").textContent = s.final ? "ابدأ اللعب ▶" : "تخطي الخطوة ⏭"; $("tutNext").className = (s.final ? "good" : "alt") + " sm";
+    const d = $("tutDots"); d.innerHTML = ""; TUT.forEach((_, k) => { const b = document.createElement("i"); b.className = k < i ? "on" : k === i ? "cur" : ""; d.appendChild(b); });
+  },
+  hide() { $("tut").classList.add("hidden"); },
+  next() {
+    if (!G || G.mode !== "tutorial") return;
+    if (TUT[G.step].final) { save.tutDone = true; persist(); UI.goMenu(); return; }
+    G.step++; G.tutHits = 0; G.tutRed = false; Tut.show(G.step);
+    if (TUT[G.step].final) banner("أحسنت! 🎉", 1.4); else banner("✔ أحسنت!", 0.9);
+  }
+};
+function tutUpdate(dt) {
+  const me = G.me, [ix, iy] = readInput();
+  if (ix || iy) G.tutMoved += Math.hypot(me.x - G.px, me.y - G.py); G.px = me.x; G.py = me.y;
+  if (G.links.some(l => l.t >= 0.9) || me.flungT > 0) G.tutRed = true;
+  const d = G.ents.find(e => e.id === "dummy");
+  if (!d.alive && G.dummyRespawn > 0) { G.dummyRespawn -= dt; if (G.dummyRespawn <= 0) { d.alive = true; d.x = CX + 35; d.y = CY; d.vx = d.vy = 0; d.outT = 0; d.shield = 0.8; } }
+  const s = TUT[G.step];
+  if (!s.final && s.done(G)) Tut.next();
 }
 function stepRemotes(dt) {
   const now = performance.now();
@@ -768,8 +848,9 @@ function applyRopes(dt) {
     const t = clamp((d - C.REST) / (C.MAXLEN - C.REST), 0, 1); G.links.push({ a, b, d, t });
     if (d > C.REST) {
       const f = C.KR * (d - C.REST) * dt;
-      if (a.kind !== "remote") { a.vx += ux * f / a.m; a.vy += uy * f / a.m; }
-      if (b.kind !== "remote") { b.vx -= ux * f / b.m; b.vy -= uy * f / b.m; }
+      const free = e => G.mode === "tutorial" && G.step >= 3 && e.id === "dummy";   // في درس الدائرة لا يسحب الحبل الروبوت للداخل
+      if (a.kind !== "remote" && !free(a)) { a.vx += ux * f / a.m; a.vy += uy * f / a.m; }
+      if (b.kind !== "remote" && !free(b)) { b.vx -= ux * f / b.m; b.vy -= uy * f / b.m; }
     }
     if (d >= C.MAXLEN) { fling(a, ux, uy); fling(b, -ux, -uy); }
   }
@@ -806,6 +887,7 @@ function finish(win) {
 
 /* ======================== 7) الرسم على الـcanvas ======================== */
 const cv = $("cv"), ctx = cv.getContext("2d");
+let renderDt = 0;
 function layout() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   view.dpr = dpr; view.w = cv.width = Math.round(innerWidth * dpr); view.h = cv.height = Math.round(innerHeight * dpr);
@@ -852,7 +934,10 @@ function drawRopes() {
 }
 function drawEnt(e) {
   const cell = view.cell, scale = e.size, c = Math.max(cell, Math.round(cell * scale)), px = c * 16;
-  const bob = (Math.hypot(e.vx, e.vy) > 20 && Math.floor(G.anim * 9) % 2) ? c : 0;
+  const sp = Math.hypot(e.vx, e.vy), moving = e.alive && sp > 18;
+  if (moving) e.ph = (e.ph || 0) + renderDt * (5 + sp / 14); else e.ph = 0;
+  const frame = moving ? [1, 0, 2, 0][Math.floor(e.ph) & 3] : 0;   // دورة الركض
+  const bob = moving && frame === 0 ? c : 0;
   const cx = X(e.x), cy = Y(e.y);
   const dx = Math.round(cx - px / 2), dy = Math.round(cy - px * 0.6 - bob);
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(Math.round(cx - px * 0.28), Math.round(cy + px * 0.34), Math.round(px * 0.56), Math.max(2, c));
@@ -860,7 +945,7 @@ function drawEnt(e) {
   if (!e.alive) ctx.globalAlpha = 0.3;
   if (e.tele > 0 && Math.floor(G.anim * 20) % 2) ctx.globalAlpha = 0.45;
   const flip = e.vx < -8 || (Math.abs(e.vx) <= 8 && e.fx < 0);
-  if (flip) { ctx.translate(dx + px, dy); ctx.scale(-1, 1); ctx.drawImage(lookCanvas(e.look), 0, 0, px, px); } else ctx.drawImage(lookCanvas(e.look), dx, dy, px, px);
+  if (flip) { ctx.translate(dx + px, dy); ctx.scale(-1, 1); ctx.drawImage(lookCanvas(e.look, frame), 0, 0, px, px); } else ctx.drawImage(lookCanvas(e.look, frame), dx, dy, px, px);
   ctx.restore();
   if (!e.alive) return;
   // التأثيرات: درع + مؤشر توتر
@@ -934,13 +1019,13 @@ const UI = {
   },
   afterPull() { if (save.picked && screenNow === "pick") { UI.goMenu(); } UI.refreshMenu(); UI.setSync("ok"); },
   goMenu() { Game.exit(); hideGame(); show("menu"); UI.refreshMenu(); },
-  refreshMenu() { $("menuName").value = save.name; drawLookTo($("heroCv"), save.look); UI.refreshCoins(); UI.setNet(); },
+  refreshMenu() { $("tutBtn").classList.toggle("pulse", !save.tutDone); $("menuName").value = save.name; drawLookTo($("heroCv"), save.look); UI.refreshCoins(); UI.setNet(); },
   enterGame() { hideAllScreens(); $("hud").classList.remove("hidden"); $("dashBtn").classList.remove("hidden"); $("hint").classList.remove("hidden"); input.stick = null; },
   hud() {
     if (!G) return; const me = G.me;
     $("hudCoins").textContent = "🪙 +" + G.earned;
     const alive = G.ents.filter(e => e.alive && e.kind !== "bot").length;
-    $("hudMid").textContent = G.mode === "solo" ? ("الموجة " + G.wave + " · إقصاءات " + G.kills) : ("الأحياء " + alive + "/" + G.ents.length + " · الدائرة " + Math.round(G.zoneR));
+    $("hudMid").textContent = G.mode === "tutorial" ? ("تعليم · خطوة " + (G.step + 1) + "/" + TUT.length) : G.mode === "solo" ? ("الموجة " + G.wave + " · إقصاءات " + G.kills) : ("الأحياء " + alive + "/" + G.ents.length + " · الدائرة " + Math.round(G.zoneR));
     const cd = me.dashCd > 0 ? clamp(me.dashCd / C.DASH_CD, 0, 1) : 0; $("dashBtn").style.setProperty("--cd", cd.toFixed(2));
   },
   showOver(title, extra) {
@@ -951,7 +1036,7 @@ const UI = {
   },
   toast
 };
-function hideGame() { $("hud").classList.add("hidden"); $("dashBtn").classList.add("hidden"); $("hint").classList.add("hidden"); $("banner").classList.remove("on"); }
+function hideGame() { Tut.hide(); $("hud").classList.add("hidden"); $("dashBtn").classList.add("hidden"); $("hint").classList.add("hidden"); $("banner").classList.remove("on"); }
 
 // ---- شاشة الاختيار
 let pickChar = "boy";
@@ -964,6 +1049,8 @@ $("pickGo").addEventListener("click", () => {
 // ---- القائمة
 $("menuName").addEventListener("change", e => { const v = sanitizeName(e.target.value); if (v.length >= 1) { save.name = v; persist(); } e.target.value = save.name; });
 $("soloBtn").addEventListener("click", () => Game.startSolo());
+$("tutBtn").addEventListener("click", () => Game.startTutorial());
+$("tutNext").addEventListener("click", () => Tut.next());
 $("createBtn").addEventListener("click", async () => {
   $("createBtn").disabled = true;
   try { const code = await Net.createRoom(Number($("maxSel").value)); openLobby(code); }
@@ -1055,7 +1142,7 @@ $("mClose").addEventListener("click", () => { show("menu"); UI.refreshMenu(); })
 /* ======================== 10) التشغيل ======================== */
 let lastT = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; renderDt = dt;
   if (G) { if (!G.over) update(dt); else { G.anim += dt; updateParts(dt); stepRemotes(dt); } }
   render(); requestAnimationFrame(frame);
 }
