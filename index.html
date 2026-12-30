@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1230">
+<title>الحبل القاتل — Tether Royale</title>
+<style>
+  :root { --bg:#1b1230; --panel:#2a1b4d; --panel2:#3a2768; --accent:#ffd23f; --green:#4be36a; --red:#ff4d4d; --ink:#fff; --line:#0b0618; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family: ui-rounded, "Segoe UI", Tahoma, system-ui, sans-serif; font-weight:700;
+    -webkit-user-select:none; user-select:none; touch-action:none; overscroll-behavior:none; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+  #cv { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .hidden { display:none !important; }
+
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+    padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    overflow-y:auto; touch-action:pan-y; background:rgba(27,18,48,.94); }
+  .screen.clear { background:rgba(27,18,48,.78); }
+  .wrap { width:100%; max-width:520px; margin:auto 0; display:flex; flex-direction:column; gap:12px; }
+  h1 { margin:0; text-align:center; font-size:30px; letter-spacing:1px; color:var(--accent); text-shadow:0 3px 0 var(--line); }
+  h1 small { display:block; font-size:13px; color:#b9a8ee; letter-spacing:3px; }
+  h2 { margin:0; font-size:20px; }
+  .panel { background:var(--panel); border:3px solid var(--line); border-radius:6px; box-shadow:0 5px 0 var(--line); padding:12px; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .row.wrap2 { flex-wrap:wrap; }
+  .grow { flex:1; }
+  .center { text-align:center; }
+  .muted { color:#b9a8ee; font-size:13px; font-weight:600; }
+
+  button, .btn { font:inherit; color:#1b1230; background:var(--accent); border:3px solid var(--line); border-radius:6px;
+    padding:12px 14px; font-size:17px; cursor:pointer; box-shadow:0 4px 0 var(--line); touch-action:manipulation; }
+  button:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 var(--line); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.alt { background:var(--panel2); color:#fff; }
+  button.good { background:var(--green); }
+  button.bad { background:var(--red); color:#fff; }
+  button.sm { padding:7px 10px; font-size:14px; }
+  button.full { width:100%; }
+  input, select { font:inherit; font-size:17px; color:#fff; background:#160e2b; border:3px solid var(--line); border-radius:6px; padding:11px; width:100%; }
+  input:focus, select:focus { outline:2px solid var(--accent); }
+  input.code { text-transform:uppercase; letter-spacing:4px; text-align:center; direction:ltr; }
+
+  .picks { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .pick { display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px; background:var(--panel); color:#fff; }
+  .pick.on { background:var(--panel2); outline:4px solid var(--accent); }
+  .pick canvas { width:112px; height:112px; }
+
+  .coins { font-size:20px; color:var(--accent); direction:ltr; }
+  .status { font-size:13px; color:#b9a8ee; text-align:center; min-height:18px; }
+  .status.ok { color:var(--green); } .status.err { color:#ff9a9a; }
+  #heroCv { width:128px; height:128px; align-self:center; }
+
+  .plist { display:flex; flex-direction:column; gap:8px; }
+  .pl { display:flex; align-items:center; gap:10px; background:var(--panel2); border:3px solid var(--line); border-radius:6px; padding:6px 10px; }
+  .pl canvas { width:40px; height:40px; }
+  .big-code { font-size:42px; letter-spacing:8px; direction:ltr; color:var(--accent); text-align:center; text-shadow:0 3px 0 var(--line); }
+
+  .tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; flex-shrink:0; touch-action:pan-x; }
+  .tabs button { flex:0 0 auto; padding:8px 12px; font-size:15px; background:var(--panel2); color:#fff; }
+  .tabs button.on { background:var(--accent); color:#1b1230; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px,1fr)); gap:10px; }
+  .card { background:var(--panel2); border:3px solid var(--line); border-radius:6px; padding:8px; display:flex; flex-direction:column; align-items:center; gap:6px; font-size:13px; text-align:center; }
+  .card canvas { width:72px; height:72px; }
+  .card.eq { outline:3px solid var(--green); }
+  .card button { width:100%; padding:7px 4px; font-size:14px; }
+  .price { color:var(--accent); direction:ltr; }
+
+  #hud { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:8px; right:8px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; pointer-events:none; z-index:5; }
+  #hud > * { pointer-events:auto; }
+  .chip { background:rgba(11,6,24,.72); border:2px solid var(--line); border-radius:6px; padding:5px 9px; font-size:14px; }
+  #hudMid { text-align:center; pointer-events:none; }
+  #exitBtn { padding:6px 10px; font-size:14px; background:var(--red); color:#fff; }
+
+  #dashBtn { position:fixed; bottom:calc(26px + env(safe-area-inset-bottom)); right:22px; width:104px; height:104px; border-radius:10px;
+    background:var(--red); color:#fff; font-size:22px; letter-spacing:1px; border:4px solid var(--line); box-shadow:0 6px 0 var(--line);
+    overflow:hidden; z-index:6; padding:0; touch-action:none; }
+  #dashBtn span { position:relative; z-index:2; text-shadow:0 2px 0 var(--line); }
+  #dashBtn i { position:absolute; left:0; right:0; bottom:0; height:100%; background:rgba(11,6,24,.62); transform-origin:bottom; transform:scaleY(var(--cd,0)); z-index:1; }
+  #hint { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom)); left:14px; font-size:13px; color:#b9a8ee; pointer-events:none; z-index:5; max-width:50vw; }
+
+  #banner { position:fixed; top:30%; left:0; right:0; text-align:center; font-size:54px; color:var(--accent); text-shadow:0 5px 0 var(--line), 0 0 18px #000;
+    pointer-events:none; opacity:0; transition:opacity .2s; z-index:8; padding:0 12px; }
+  #banner.on { opacity:1; }
+  #toast { position:fixed; top:calc(60px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:#0b0618; border:3px solid var(--accent);
+    border-radius:6px; padding:8px 14px; font-size:15px; opacity:0; pointer-events:none; transition:opacity .25s; z-index:30; max-width:92vw; text-align:center; }
+  #toast.on { opacity:1; }
+  #modal { z-index:20; }
+  #over { z-index:15; }
+  .stat { display:flex; justify-content:space-between; padding:6px 2px; border-bottom:2px dashed rgba(255,255,255,.12); }
+  @media (max-height:520px) { h1 { font-size:22px; } #dashBtn { width:84px; height:84px; font-size:18px; } }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" class="hidden">
+  <button id="exitBtn">✖ خروج</button>
+  <div id="hudMid" class="chip">—</div>
+  <div class="chip coins" id="hudCoins">🪙 0</div>
+</div>
+<button id="dashBtn" class="hidden" aria-label="Dash"><i></i><span>DASH ⚡</span></button>
+<div id="hint" class="hidden">اسحب بإصبعك أو استخدم الأسهم/WASD للحركة — Space للاندفاع</div>
+<div id="banner"></div>
+<div id="toast"></div>
+
+<!-- 1) اختيار الشخصية -->
+<div id="pick" class="screen hidden">
+  <div class="wrap">
+    <h1>الحبل القاتل<small>TETHER ROYALE</small></h1>
+    <div class="panel center">اختر شخصيتك</div>
+    <div class="picks">
+      <button class="pick" data-c="boy"><canvas width="16" height="16"></canvas><span>ولد</span></button>
+      <button class="pick" data-c="girl"><canvas width="16" height="16"></canvas><span>بنت</span></button>
+    </div>
+    <input id="pickName" maxlength="12" placeholder="اسمك (حتى 12 حرفًا)" autocomplete="off">
+    <button id="pickGo" class="good full">ادخل اللعبة ▶</button>
+  </div>
+</div>
+
+<!-- 2) القائمة -->
+<div id="menu" class="screen hidden">
+  <div class="wrap">
+    <h1>الحبل القاتل<small>TETHER ROYALE</small></h1>
+    <div class="panel">
+      <div class="row">
+        <canvas id="heroCv" width="16" height="16"></canvas>
+        <div class="grow">
+          <input id="menuName" maxlength="12" autocomplete="off" aria-label="الاسم">
+          <div class="coins" id="menuCoins" style="margin-top:8px">🪙 0</div>
+        </div>
+      </div>
+      <div class="status" id="netStatus"></div>
+    </div>
+    <button id="soloBtn" class="good full">🤖 لعب فردي (موجات)</button>
+    <div class="panel">
+      <div class="row">
+        <div class="grow muted">عدد اللاعبين في الغرفة</div>
+        <select id="maxSel" style="width:90px"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select>
+      </div>
+      <button id="createBtn" class="full" style="margin-top:10px">🏠 إنشاء غرفة</button>
+      <div class="row" style="margin-top:10px">
+        <input id="codeIn" class="code" maxlength="5" placeholder="كود" autocomplete="off">
+        <button id="joinBtn" class="alt">انضمام</button>
+      </div>
+    </div>
+    <div class="row">
+      <button id="shopBtn" class="grow">🛒 المتجر</button>
+      <button id="invBtn" class="grow alt">🎒 أغراضي</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3) الغرفة -->
+<div id="lobby" class="screen hidden">
+  <div class="wrap">
+    <h2 class="center">كود الغرفة</h2>
+    <div class="big-code" id="lobbyCode">-----</div>
+    <button id="copyBtn" class="alt sm">نسخ الكود</button>
+    <div class="panel"><div class="plist" id="lobbyList"></div></div>
+    <div class="status" id="lobbyMsg"></div>
+    <button id="startBtn" class="good full">▶ ابدأ المباراة</button>
+    <button id="leaveBtn" class="bad full">خروج من الغرفة</button>
+  </div>
+</div>
+
+<!-- 4) المتجر / أغراضي -->
+<div id="modal" class="screen hidden">
+  <div class="wrap" style="margin:0 auto; height:100%; max-height:100%">
+    <div class="row">
+      <h2 class="grow" id="mTitle">المتجر</h2>
+      <div class="coins" id="mCoins">🪙 0</div>
+      <button id="mClose" class="bad sm">✖</button>
+    </div>
+    <div class="row">
+      <canvas id="mPrev" width="16" height="16" style="width:96px;height:96px"></canvas>
+      <div class="tabs grow" id="mTabs"></div>
+    </div>
+    <div class="grid" id="mGrid"></div>
+  </div>
+</div>
+
+<!-- 5) نهاية المباراة -->
+<div id="over" class="screen clear hidden">
+  <div class="wrap">
+    <h1 id="overTitle">انتهت</h1>
+    <div class="panel" id="overStats"></div>
+    <button id="againBtn" class="good full">العب مجددًا</button>
+    <button id="menuBtn" class="alt full">القائمة</button>
+  </div>
+</div>
+
+<script type="module">
+/* ============================================================================
+   الحبل القاتل — Tether Royale
+   ملف واحد. الأقسام:
+   1) الإعدادات   2) البيانات (الكتالوج)   3) رسم البكسل (الطبقات)   4) الحفظ والاقتصاد
+   5) الشبكة (Firebase)   6) اللعبة (الحالة والمحاكاة)   7) الرسم على الـcanvas
+   8) الإدخال   9) الواجهة   10) التشغيل
+   ============================================================================ */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, onSnapshot }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+/* ============================ 1) الإعدادات ============================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyBuDyKnKCeeatdosXpSSOnFbsw0EiQkguk",
+  authDomain: "tether-royale.firebaseapp.com",
+  projectId: "tether-royale",
+  storageBucket: "tether-royale.firebasestorage.app",
+  messagingSenderId: "405928280745",
+  appId: "1:405928280745:web:893c0ac15045c814cddfb8",
+  measurementId: "G-QH74HSCB98"
+};
+const WORLD = 400, CX = 200, CY = 200;
+const C = {
+  REST: 58, MAXLEN: 118, KR: 7,            // الحبل: طول مرتخي، أقصى طول، صلابة
+  ACC: 520, MAXV: 95, FRIC: 2.6,           // الحركة
+  DASH_V: 300, DASH_T: 0.22, DASH_CD: 1.1, // الاندفاع
+  FLING_V: 250, FLING_T: 0.28, FLING_CD: 1.6, // القذف عند أقصى توتر
+  R0: 175, RMIN: 35, OUT_LIMIT: 1.2,       // الدائرة
+  SYNC_MS: 230, HEART_MS: 1000, STALE_MS: 8000
+};
+const REWARD = { kill: 10, win: 40, botKill: 5 };
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* ============================ 2) الكتالوج ============================ */
+const CAT = {
+  skin: [
+    { id: "sk_light", n: "فاتح", c: "#f5cfa0", p: 0 },
+    { id: "sk_peach", n: "خوخي", c: "#ffdbb8", p: 0 },
+    { id: "sk_tan", n: "حنطي", c: "#d9a066", p: 15 },
+    { id: "sk_brown", n: "بني", c: "#a8683c", p: 15 },
+    { id: "sk_dark", n: "داكن", c: "#6b4226", p: 15 },
+    { id: "sk_gray", n: "رمادي", c: "#9aa5b1", p: 60 },
+    { id: "sk_green", n: "أخضر", c: "#7fbf6a", p: 60 },
+    { id: "sk_blue", n: "أزرق", c: "#7fb3e8", p: 60 }
+  ],
+  hair: [
+    { id: "h_short_brown", n: "قصير بني", st: "short", c: "#6b3f1d", p: 0 },
+    { id: "h_pony_brown", n: "ذيل حصان", st: "pony", c: "#6b3f1d", p: 0 },
+    { id: "h_short_black", n: "قصير أسود", st: "short", c: "#1c1c26", p: 10 },
+    { id: "h_spiky_blond", n: "شائك أشقر", st: "spiky", c: "#ffd54a", p: 30 },
+    { id: "h_spiky_red", n: "شائك أحمر", st: "spiky", c: "#e5432e", p: 30 },
+    { id: "h_long_black", n: "طويل أسود", st: "long", c: "#1c1c26", p: 35 },
+    { id: "h_long_blond", n: "طويل أشقر", st: "long", c: "#ffd54a", p: 35 },
+    { id: "h_pony_pink", n: "ذيل وردي", st: "pony", c: "#ff7eb6", p: 40 },
+    { id: "h_bun_black", n: "كعكة", st: "bun", c: "#1c1c26", p: 40 },
+    { id: "h_mohawk_blue", n: "موهوك أزرق", st: "mohawk", c: "#3aa0ff", p: 50 },
+    { id: "h_hood_black", n: "قناع نينجا", st: "hood", c: "#14141c", p: 40 },
+    { id: "h_band_red", n: "عصبة قرصان", st: "band", c: "#d92b2b", p: 40 },
+    { id: "h_ant_red", n: "هوائي", st: "ant", c: "#ff4d4d", p: 40 }
+  ],
+  shirt: [
+    { id: "s_tee_red", n: "تيشرت أحمر", st: "tee", c: "#e5432e", p: 0 },
+    { id: "s_tee_pink", n: "تيشرت وردي", st: "tee", c: "#ff7eb6", p: 0 },
+    { id: "s_tee_blue", n: "تيشرت أزرق", st: "tee", c: "#3a7bd5", p: 15 },
+    { id: "s_tee_gray", n: "تيشرت رمادي", st: "tee", c: "#8a93a0", p: 15 },
+    { id: "s_tank_yellow", n: "فانيلة صفراء", st: "tank", c: "#ffd23f", p: 15 },
+    { id: "s_long_green", n: "كم طويل أخضر", st: "long", c: "#3fbf5a", p: 25 },
+    { id: "s_long_black", n: "كم طويل أسود", st: "long", c: "#20202c", p: 25 },
+    { id: "s_long_red", n: "كم طويل أحمر", st: "long", c: "#c92f2f", p: 25 },
+    { id: "s_hood_purple", n: "هودي بنفسجي", st: "hoodie", c: "#8a4fd8", p: 40 },
+    { id: "s_hood_black", n: "هودي أسود", st: "hoodie", c: "#24242e", p: 40 }
+  ],
+  pants: [
+    { id: "p_jeans", n: "جينز", st: "long", c: "#3a5fa8", p: 0 },
+    { id: "p_skirt_pink", n: "تنورة وردية", st: "skirt", c: "#ff9ec9", p: 0 },
+    { id: "p_black", n: "بنطلون أسود", st: "long", c: "#25252f", p: 15 },
+    { id: "p_short_khaki", n: "شورت كاكي", st: "shorts", c: "#b9a46a", p: 15 },
+    { id: "p_short_green", n: "شورت أخضر", st: "shorts", c: "#3f9a4f", p: 15 },
+    { id: "p_skirt_red", n: "تنورة حمراء", st: "skirt", c: "#d93a3a", p: 25 }
+  ],
+  char: [
+    { id: "boy", n: "ولد", p: 0, look: { skin: "sk_light", hair: "h_short_brown", shirt: "s_tee_red", pants: "p_jeans" } },
+    { id: "girl", n: "بنت", p: 0, look: { skin: "sk_light", hair: "h_pony_brown", shirt: "s_tee_pink", pants: "p_skirt_pink" } },
+    { id: "ninja", n: "نينجا", p: 80, look: { skin: "sk_tan", hair: "h_hood_black", shirt: "s_long_black", pants: "p_black" } },
+    { id: "princess", n: "أميرة", p: 80, look: { skin: "sk_peach", hair: "h_long_blond", shirt: "s_tee_pink", pants: "p_skirt_red" } },
+    { id: "zombie", n: "زومبي", p: 90, look: { skin: "sk_green", hair: "h_spiky_red", shirt: "s_hood_purple", pants: "p_short_khaki" } },
+    { id: "pirate", n: "قرصان", p: 100, look: { skin: "sk_tan", hair: "h_band_red", shirt: "s_long_red", pants: "p_black" } },
+    { id: "robot", n: "روبوت", p: 100, look: { skin: "sk_gray", hair: "h_ant_red", shirt: "s_tee_gray", pants: "p_black" } }
+  ]
+};
+const SLOTS = ["char", "skin", "hair", "shirt", "pants"];
+const SLOT_NAME = { char: "شخصيات", skin: "البشرة", hair: "الشعر", shirt: "القمصان", pants: "البناطيل" };
+const REMOVABLE = { hair: true, shirt: true, pants: true };
+const byId = (slot, id) => CAT[slot].find(i => i.id === id) || null;
+const makeLook = (charId) => { const c = byId("char", charId); return { char: charId, ...c.look }; };
+
+/* ======================== 3) رسم البكسل (طبقات 16×16) ======================== */
+// كل طبقة قناع 16×16. الترتيب: البشرة ← البنطلون ← القميص ← الشعر ← التأثيرات
+function mk(parts) {
+  const m = new Uint8Array(256);
+  for (const [row, rows] of parts) rows.forEach((s, i) => { for (let x = 0; x < 16; x++) if (s[x] === "#") m[(row + i) * 16 + x] = 1; });
+  return m;
+}
+const MASK = {
+  head: mk([[1, [".....######.....", ".....######.....", ".....######.....", ".....######.....", ".....######....."]], [6, [".......##......."]]]),
+  arms: mk([[8, ["...#........#...", "...#........#...", "...#........#...", "...#........#..."]]]),
+  legs: mk([[13, [".....##..##.....", ".....##..##.....", ".....##..##....."]]]),
+  eyes: mk([[3, ["......#..#......"]]]),
+  shoes: mk([[15, [".....##..##....."]]]),
+  baseShirt: mk([[7, [".....######.....", ".....######.....", ".....######.....", ".....######.....", ".....######....."]]]),
+  baseShorts: mk([[12, [".....######.....", ".....######....."]]]),
+  shirt: {
+    tee: mk([[7, ["....########....", "...##########...", ".....######.....", ".....######.....", ".....######....."]]]),
+    tank: mk([[7, [".....######.....", ".....######.....", ".....######.....", ".....######.....", ".....######....."]]]),
+    long: mk([[7, ["....########....", "...##########...", "...#.######.#...", "...#.######.#...", "...#.######.#..."]]]),
+    hoodie: mk([[6, ["....##....##....", "....########....", "...##########...", "...#.######.#...", "...#.######.#...", "...#.######.#..."]]])
+  },
+  pants: {
+    long: mk([[12, [".....######.....", ".....##..##.....", ".....##..##....."]]]),
+    shorts: mk([[12, [".....######.....", ".....######....."]]]),
+    skirt: mk([[12, ["....########....", "....########....", ".....######....."]]])
+  },
+  hair: {
+    short: mk([[0, ["......####......", ".....######.....", ".....#....#....."]]]),
+    spiky: mk([[0, [".....#.##.#.....", ".....######.....", ".....##..##....."]]]),
+    long: mk([[0, ["......####......", "....########....", "....##....##....", "....##....##....", "....##....##....", "....##....##....", "....##....##...."]]]),
+    pony: mk([[0, ["......####......", ".....######.#...", ".....#....#.#...", "...........#...."]]]),
+    bun: mk([[0, ["......####......", "......####......", ".....######.....", ".....#....#....."]]]),
+    mohawk: mk([[0, [".......##.......", ".......##.......", ".......##......."]]]),
+    hood: mk([[0, [".....######.....", ".....######.....", ".....######.....", ".....#....#.....", ".....######.....", ".....######....."]]]),
+    band: mk([[1, [".....######.....", ".....######.##..", "...........#...."]]]),
+    ant: mk([[0, [".......#........", ".......#........"]]])
+  }
+};
+// تأثير الدرع: حلقة بكسل على الشبكة نفسها
+MASK.shield = (() => { const m = new Uint8Array(256); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d > 6.4 && d < 8) m[y * 16 + x] = 1; } return m; })();
+
+function paint(g, mask, color) { g.fillStyle = color; for (let i = 0; i < 256; i++) if (mask[i]) g.fillRect(i & 15, i >> 4, 1, 1); }
+const lookCache = new Map();
+function lookCanvas(look) {
+  const key = [look.skin, look.hair, look.shirt, look.pants].join("|");
+  let c = lookCache.get(key); if (c) return c;
+  c = document.createElement("canvas"); c.width = 16; c.height = 16;
+  const g = c.getContext("2d");
+  const sk = byId("skin", look.skin) || CAT.skin[0];
+  // 1) البشرة + أساسيات (فانيلة وشورت رمادي عند الإزالة) + العيون والحذاء
+  paint(g, MASK.head, sk.c); paint(g, MASK.arms, sk.c); paint(g, MASK.legs, sk.c);
+  paint(g, MASK.baseShirt, "#e6e6ee"); paint(g, MASK.baseShorts, "#b4b4c2");
+  paint(g, MASK.eyes, "#1b1230"); paint(g, MASK.shoes, "#2b2b3a");
+  // 2) البنطلون  3) القميص  4) الشعر
+  const pa = byId("pants", look.pants); if (pa) paint(g, MASK.pants[pa.st], pa.c);
+  paint(g, MASK.shoes, "#2b2b3a");
+  const sh = byId("shirt", look.shirt); if (sh) paint(g, MASK.shirt[sh.st], sh.c);
+  const ha = byId("hair", look.hair); if (ha) paint(g, MASK.hair[ha.st], ha.c);
+  lookCache.set(key, c); return c;
+}
+const shieldCanvas = (() => { const c = document.createElement("canvas"); c.width = 16; c.height = 16; paint(c.getContext("2d"), MASK.shield, "#7fe9ff"); return c; })();
+function drawLookTo(canvas, look) {
+  const g = canvas.getContext("2d"); g.imageSmoothingEnabled = false; g.clearRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(lookCanvas(look), 0, 0, canvas.width, canvas.height);
+}
+
+/* ======================== 4) الحفظ والاقتصاد ======================== */
+const LS_KEY = "tether_royale_save_v1";
+const save = { name: "", look: makeLook("boy"), owned: [], coins: 0, synced: 0, picked: false, dirty: false };
+function loadLocal() {
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+    if (s && typeof s === "object") {
+      save.name = String(s.name || "").slice(0, 12);
+      if (s.look) save.look = { char: s.look.char || null, skin: s.look.skin || "sk_light", hair: s.look.hair ?? null, shirt: s.look.shirt ?? null, pants: s.look.pants ?? null };
+      save.owned = Array.isArray(s.owned) ? s.owned.filter(x => typeof x === "string").slice(0, 80) : [];
+      save.coins = Math.max(0, Number(s.coins) | 0); save.synced = Math.max(0, Number(s.synced) | 0);
+      save.picked = !!s.picked; save.dirty = !!s.dirty;
+    }
+  } catch (e) { /* التخزين المحلي غير متاح */ }
+}
+function persist() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(save)); } catch (e) { /* تجاهل */ }
+  save.dirty = true; try { localStorage.setItem(LS_KEY, JSON.stringify(save)); } catch (e) {}
+  scheduleFlush(); UI.refreshCoins();
+}
+const isOwned = (slot, id) => { const it = byId(slot, id); return !!it && (it.p === 0 || save.owned.includes(id)); };
+function grant(slot, id) { if (!save.owned.includes(id)) save.owned.push(id); }
+function buy(slot, id) {
+  const it = byId(slot, id); if (!it || isOwned(slot, id) || save.coins < it.p) return false;
+  save.coins -= it.p; grant(slot, id);
+  if (slot === "char") ["skin", "hair", "shirt", "pants"].forEach(s => { const sid = it.look[s]; const si = byId(s, sid); if (si && si.p > 0) grant(s, sid); });
+  persist(); return true;
+}
+function equip(slot, id) {
+  if (slot === "char") { const c = byId("char", id); if (!c || !isOwned("char", id)) return; save.look = { char: id, ...c.look }; }
+  else { if (id !== null && !isOwned(slot, id)) return; if (id === null && !REMOVABLE[slot]) return; save.look[slot] = id; save.look.char = null; }
+  persist();
+}
+function addCoins(n) { save.coins += n; persist(); }
+
+let flushTimer = null, flushing = false;
+function scheduleFlush(ms = 1500) { if (flushTimer) clearTimeout(flushTimer); flushTimer = setTimeout(flush, ms); }
+async function flush() {
+  if (!Net.ready || flushing) return; flushing = true;
+  try {
+    let guard = 0;
+    do {
+      const next = save.coins > save.synced ? Math.min(save.coins, save.synced + 100) : save.coins; // القواعد تسمح بزيادة ≤100 لكل كتابة
+      await setDoc(doc(Net.db, "users", Net.uid), { coins: next, owned: save.owned.slice(0, 80), look: save.look, name: save.name, updatedAt: Date.now() }, { merge: true });
+      save.synced = next; guard++;
+    } while (save.coins !== save.synced && guard < 50);
+    save.dirty = false; try { localStorage.setItem(LS_KEY, JSON.stringify(save)); } catch (e) {}
+    UI.setSync("ok");
+  } catch (e) { console.error("cloud save:", e); UI.setSync("err"); scheduleFlush(8000); }
+  flushing = false;
+}
+async function cloudPull() {
+  try {
+    const snap = await getDoc(doc(Net.db, "users", Net.uid));
+    if (snap.exists()) {
+      const r = snap.data(); const delta = save.coins - save.synced; // ما ربحته بدون اتصال
+      const rc = Math.max(0, Number(r.coins) | 0);
+      save.coins = Math.max(0, rc + delta); save.synced = rc;
+      (Array.isArray(r.owned) ? r.owned : []).forEach(x => { if (typeof x === "string" && !save.owned.includes(x)) save.owned.push(x); });
+      if (!save.picked && r.look && r.look.skin) { save.look = { char: r.look.char || null, skin: r.look.skin, hair: r.look.hair ?? null, shirt: r.look.shirt ?? null, pants: r.look.pants ?? null }; save.name = String(r.name || "").slice(0, 12); save.picked = !!save.name; }
+    } else { save.synced = 0; }
+    persist(); UI.afterPull();
+  } catch (e) { console.error("cloud pull:", e); UI.setSync("err"); }
+}
+
+/* ======================== 5) الشبكة (Firebase) ======================== */
+const Net = {
+  app: null, db: null, auth: null, uid: null, ready: false, error: "",
+  room: null,            // {code, host:bool, data, players, seenStart, unsubs}
+  h: { room: () => {}, players: () => {} },
+  hitSeq: 0, lastSend: 0, last: null,
+  init() {
+    try {
+      this.app = initializeApp(firebaseConfig);
+      this.db = getFirestore(this.app); this.auth = getAuth(this.app);
+      isSupported().then(ok => { if (ok) { try { getAnalytics(this.app); } catch (e) {} } }).catch(() => {});
+    } catch (e) { this.error = "init"; UI.setNet(); return; }
+    onAuthStateChanged(this.auth, u => {
+      if (u) { this.uid = u.uid; this.ready = true; this.error = ""; UI.setNet(); cloudPull(); }
+    });
+    signInAnonymously(this.auth).catch(e => { this.error = e.code || "auth"; this.ready = false; UI.setNet(); });
+  },
+  roomRef(code) { return doc(this.db, "rooms", code); },
+  meRef() { return doc(this.db, "rooms", this.room.code, "players", this.uid); },
+  playerDoc(extra) {
+    return { name: save.name, look: { skin: save.look.skin, hair: save.look.hair, shirt: save.look.shirt, pants: save.look.pants },
+      joinedAt: Date.now(), x: CX, y: CY, vx: 0, vy: 0, alive: true, by: "", hitSeq: 0, hitTo: "", hvx: 0, hvy: 0, dash: false, ts: Date.now(), ...extra };
+  },
+  async createRoom(max) {
+    const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    for (let k = 0; k < 6; k++) {
+      let code = ""; for (let i = 0; i < 5; i++) code += A[Math.floor(Math.random() * A.length)];
+      const ex = await getDoc(this.roomRef(code)); if (ex.exists()) continue;
+      await setDoc(this.roomRef(code), { host: this.uid, state: "lobby", max, uids: [], startAt: 0, createdAt: Date.now() });
+      this.room = { code, host: true, data: null, players: [], seenStart: 0, unsubs: [] };
+      await setDoc(this.meRef(), this.playerDoc());
+      this.attach(); return code;
+    }
+    throw new Error("code");
+  },
+  async joinRoom(code) {
+    const snap = await getDoc(this.roomRef(code));
+    if (!snap.exists()) throw new Error("notfound");
+    const d = snap.data();
+    if (d.state !== "lobby") throw new Error("started");
+    const ps = await getDocs(collection(this.db, "rooms", code, "players"));
+    const mine = ps.docs.some(x => x.id === this.uid);
+    if (!mine && ps.docs.length >= d.max) throw new Error("full");
+    this.room = { code, host: d.host === this.uid, data: d, players: [], seenStart: d.startAt || 0, unsubs: [] };
+    await setDoc(this.meRef(), this.playerDoc());
+    this.attach();
+  },
+  attach() {
+    const r = this.room, code = r.code;
+    r.unsubs.push(onSnapshot(this.roomRef(code), s => { if (this.room === r) this.h.room(s.exists() ? s.data() : null); }, e => console.error("room listener", e)));
+    r.unsubs.push(onSnapshot(collection(this.db, "rooms", code, "players"), s => {
+      if (this.room !== r) return;
+      const list = s.docs.map(d => ({ uid: d.id, ...d.data() })).sort((a, b) => (a.joinedAt - b.joinedAt) || (a.uid < b.uid ? -1 : 1));
+      r.players = list; this.h.players(list);
+    }, e => console.error("players listener", e)));
+  },
+  async startMatch() {
+    const r = this.room; if (!r || !r.host) return;
+    const uids = r.players.map(p => p.uid).slice(0, 6);
+    await updateDoc(this.roomRef(r.code), { state: "play", uids, startAt: Date.now() });
+  },
+  async backToLobby() {
+    const r = this.room; if (!r) return;
+    if (r.host) { try { await updateDoc(this.roomRef(r.code), { state: "lobby", uids: [] }); } catch (e) {} }
+    try { await updateDoc(this.meRef(), { alive: true, by: "", x: CX, y: CY, vx: 0, vy: 0, dash: false, ts: Date.now() }); } catch (e) {}
+  },
+  async leave() {
+    const r = this.room; if (!r) return; this.room = null;
+    r.unsubs.forEach(u => { try { u(); } catch (e) {} });
+    try { await deleteDoc(doc(this.db, "rooms", r.code, "players", this.uid)); } catch (e) {}
+    if (r.host) { try { await deleteDoc(this.roomRef(r.code)); } catch (e) {} }
+  },
+  // إرسال حالتي: متقطع (≈4 مرات/ثانية) وفقط عند التغيّر، مع نبضة كل ثانية
+  tick(me, force) {
+    if (!this.room) return; const now = performance.now(); const L = this.last;
+    const st = { x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, vx: Math.round(me.vx), vy: Math.round(me.vy), alive: me.alive, dash: me.dashT > 0 || me.flungT > 0, by: me.alive ? "" : (me.deathBy || "") };
+    const changed = !L || L.alive !== st.alive || L.dash !== st.dash || Math.hypot(L.x - st.x, L.y - st.y) > 1.2 || Math.hypot(L.vx - st.vx, L.vy - st.vy) > 12;
+    const due = now - this.lastSend;
+    if (!force && !((changed && due >= C.SYNC_MS) || due >= C.HEART_MS)) return;
+    this.lastSend = now; this.last = st;
+    updateDoc(this.meRef(), { ...st, ts: Date.now() }).catch(e => console.error("send", e));
+  },
+  sendHit(toUid, vx, vy) {
+    if (!this.room) return; this.hitSeq++;
+    updateDoc(this.meRef(), { hitSeq: this.hitSeq, hitTo: toUid, hvx: Math.round(vx), hvy: Math.round(vy), ts: Date.now() }).catch(e => console.error("hit", e));
+  }
+};
+
+/* ======================== 6) اللعبة (الحالة والمحاكاة) ======================== */
+let G = null;             // حالة المباراة الحالية (null في القوائم)
+const view = { w: 0, h: 0, s: 1, ox: 0, oy: 0, cell: 2, dpr: 1 };
+const input = { keys: {}, stick: null };
+
+function makeEnt(id, name, look, kind, x, y, opt = {}) {
+  return Object.assign({
+    id, name, look, kind, x, y, vx: 0, vy: 0, r: 10, m: 1, size: 1, maxv: C.MAXV, accMul: 1, dashMul: 1,
+    alive: true, dashT: 0, dashCd: 0, flungT: 0, flingCd: 0, shield: 0, outT: 0, tele: 0,
+    lastBy: null, lastByT: -99, hitCd: {}, fx: 1, fy: 0, deathBy: "", ai: { t: rnd(0.8, 1.8), st: "chase", dir: [1, 0] },
+    rx: x, ry: y, rvx: 0, rvy: 0, recvAt: performance.now(), lastSeq: 0, credited: false
+  }, opt);
+}
+const BOT = {
+  dash:  { char: "ninja", r: 10, m: 1, size: 1, maxv: 70, dashMul: 1.0, name: "مندفع" },
+  trick: { char: "pirate", r: 10, m: 1, size: 1, maxv: 85, dashMul: 0.95, name: "مخادع" },
+  heavy: { char: "robot", r: 13, m: 2.5, size: 1.5, maxv: 45, dashMul: 0.8, name: "ثقيل" }
+};
+
+const Game = {
+  startSolo() {
+    const me = makeEnt("me", save.name || "أنا", save.look, "me", CX, CY);
+    G = baseState("solo", [me], me); G.count = 2.2; G.wave = 0; G.breakT = 0; G.waveCleared = true; G.waveT0 = 0;
+    UI.enterGame(); banner("استعد!", 1.6);
+  },
+  startMulti(data) {
+    const r = Net.room; const uids = data.uids || []; if (!r) return;
+    r.seenStart = data.startAt;
+    if (!uids.includes(Net.uid)) { UI.toast("بدأت المباراة بدونك"); return; }
+    const n = uids.length, rad = 26 / Math.sin(Math.PI / n);
+    const ents = []; let me = null;
+    uids.forEach((uid, i) => {
+      const p = r.players.find(q => q.uid === uid); if (!p) return;
+      const a = -Math.PI / 2 + (i / n) * Math.PI * 2, x = CX + Math.cos(a) * rad, y = CY + Math.sin(a) * rad;
+      const isMe = uid === Net.uid;
+      const e = makeEnt(uid, p.name || "لاعب", { char: null, ...p.look }, isMe ? "me" : "remote", x, y, { lastSeq: p.hitSeq || 0 });
+      if (isMe) { me = e; e.look = { char: null, ...save.look }; e.name = save.name; }
+      ents.push(e);
+    });
+    if (!me || ents.length < 2) { UI.toast("تعذّر بدء المباراة"); return; }
+    G = baseState("multi", ents, me); G.count = 3.2;
+    Net.hitSeq = 0; Net.last = null;
+    Net.tick(me, true);
+    UI.enterGame(); banner("استعد!", 1.6);
+  },
+  onPlayers(list) {
+    if (!G || G.mode !== "multi") return;
+    const present = new Set(list.map(p => p.uid));
+    for (const e of G.ents) {
+      if (e.kind !== "remote") continue;
+      const d = list.find(p => p.uid === e.id);
+      if (!d) { if (e.alive && G.started) { e.alive = false; e.deathBy = ""; burst(e.x, e.y, "#ccc", 10); } continue; }
+      e.rx = Number(d.x) || e.rx; e.ry = Number(d.y) || e.ry; e.rvx = Number(d.vx) || 0; e.rvy = Number(d.vy) || 0; e.recvAt = performance.now();
+      e.rdash = !!d.dash;
+      if (e.alive && d.alive === false) { e.alive = false; e.deathBy = d.by || ""; burst(e.x, e.y, "#ffd23f", 14); G.shake = Math.max(G.shake, 4);
+        if (d.by === Net.uid && !e.credited) { e.credited = true; G.kills++; reward(REWARD.kill, "إقصاء " + e.name); } }
+      // ضربة موجّهة إليّ من لاعب آخر
+      const seq = Number(d.hitSeq) || 0;
+      if (seq > e.lastSeq) {
+        e.lastSeq = seq;
+        if (d.hitTo === Net.uid && G.me.alive && G.me.shield <= 0 && G.started) {
+          const hx = clamp(Number(d.hvx) || 0, -450, 450), hy = clamp(Number(d.hvy) || 0, -450, 450);
+          G.me.vx += hx; G.me.vy += hy; G.me.lastBy = e.id; G.me.lastByT = G.t; G.shake = Math.max(G.shake, 6);
+          burst(G.me.x, G.me.y, "#fff", 8); try { navigator.vibrate && navigator.vibrate(25); } catch (er) {}
+        }
+      }
+    }
+    void present;
+  },
+  exit() { const was = G; G = null; if (was && was.mode === "multi") Net.leave(); },
+};
+function baseState(mode, ents, me) {
+  return { mode, ents, me, t: 0, anim: 0, count: 3, lastCount: 99, started: false, over: false, links: [], parts: [],
+    shake: 0, kills: 0, earned: 0, zoneR: C.R0, wave: 0, rewarded: false, endT: 0 };
+}
+function reward(n, why) { if (!G) return; G.earned += n; addCoins(n); UI.toast("+" + n + " 🪙 " + (why || "")); }
+
+function burst(x, y, color, n) { if (!G) return; for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), s = rnd(30, 120); G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: rnd(.25, .6), c: color, z: rnd(1.5, 3) }); } }
+
+function kill(e, by) {
+  if (!e.alive) return; e.alive = false; e.deathBy = by || "";
+  burst(e.x, e.y, "#ffd23f", 16); G.shake = Math.max(G.shake, 7);
+  if (e.kind === "me") Net.tick(e, true);
+  if (e.kind === "bot" && by === G.me.id) { G.kills++; reward(REWARD.botKill, "إقصاء " + e.name); }
+}
+
+function startDash(e, dx, dy) {
+  if (!e.alive || e.dashCd > 0 || e.dashT > 0) return false;
+  const l = Math.hypot(dx, dy) || 1;
+  e.vx = dx / l * C.DASH_V * e.dashMul; e.vy = dy / l * C.DASH_V * e.dashMul;
+  e.dashT = C.DASH_T; e.dashCd = C.DASH_CD * (e.kind === "bot" ? 1.5 : 1);
+  burst(e.x, e.y, "#fff", 5); return true;
+}
+function fling(e, ux, uy) {
+  if (e.kind === "remote" || e.flingCd > 0 || e.dashT > 0 || !e.alive) return;
+  e.vx = ux * C.FLING_V; e.vy = uy * C.FLING_V; e.flungT = C.FLING_T; e.flingCd = C.FLING_CD;
+  burst(e.x, e.y, "#ff4d4d", 8); if (e.kind === "me") { G.shake = Math.max(G.shake, 5); try { navigator.vibrate && navigator.vibrate(20); } catch (er) {} }
+}
+function applyHit(att, vic, power) {
+  if (!vic.alive || vic.shield > 0 || (att.hitCd[vic.id] || 0) > 0) return;
+  const dx = vic.x - att.x, dy = vic.y - att.y, d = Math.hypot(dx, dy) || 1;
+  const kb = (200 * Math.sqrt(att.m) * power) / vic.m;
+  att.hitCd[vic.id] = 0.5;
+  if (vic.kind === "remote") Net.sendHit(vic.id, dx / d * kb, dy / d * kb);
+  else { vic.vx += dx / d * kb; vic.vy += dy / d * kb; vic.lastBy = att.id; vic.lastByT = G.t; }
+  att.vx *= 0.35; att.vy *= 0.35; att.dashT = Math.min(att.dashT, 0.05);
+  burst((att.x + vic.x) / 2, (att.y + vic.y) / 2, "#fff", 8); G.shake = Math.max(G.shake, vic.kind === "me" ? 7 : 4);
+  if (vic.kind === "me") { try { navigator.vibrate && navigator.vibrate(30); } catch (er) {} }
+}
+
+function readInput() {
+  const k = input.keys; let x = 0, y = 0;
+  if (k.ArrowLeft || k.KeyA) x -= 1; if (k.ArrowRight || k.KeyD) x += 1; if (k.ArrowUp || k.KeyW) y -= 1; if (k.ArrowDown || k.KeyS) y += 1;
+  if (x || y) { const l = Math.hypot(x, y); return [x / l, y / l]; }
+  const s = input.stick; if (s) { const dx = s.x - s.x0, dy = s.y - s.y0, l = Math.hypot(dx, dy), R = 44; if (l > 8) { const m = Math.min(1, l / R); return [dx / l * m, dy / l * m]; } }
+  return [0, 0];
+}
+function doDash() {
+  if (!G || G.over || G.count > 0 || !G.me.alive) return;
+  const me = G.me; const [ix, iy] = readInput();
+  startDash(me, ix || iy ? ix : me.fx, ix || iy ? iy : me.fy);
+}
+
+function tickTimers(e, dt) {
+  e.dashCd = Math.max(0, e.dashCd - dt); e.flingCd = Math.max(0, e.flingCd - dt); e.shield = Math.max(0, e.shield - dt);
+  e.tele = Math.max(0, e.tele - dt);
+  for (const k in e.hitCd) e.hitCd[k] = Math.max(0, e.hitCd[k] - dt);
+}
+function moveEnt(e, dt, ix, iy) {
+  if (e.dashT > 0) e.dashT -= dt; if (e.flungT > 0) e.flungT -= dt;
+  const busy = e.dashT > 0 || e.flungT > 0;
+  if (!busy) {
+    const l = Math.hypot(ix, iy);
+    if (l > 0.01) {
+      const mag = Math.min(1, l), ux = ix / l, uy = iy / l, vd = e.vx * ux + e.vy * uy, tgt = e.maxv * mag;
+      if (vd < tgt) { const a = Math.min(C.ACC * dt * e.accMul, tgt - vd); e.vx += ux * a; e.vy += uy * a; }
+    }
+  }
+  const f = Math.exp(-C.FRIC * dt * (busy ? 0.3 : 1)); e.vx *= f; e.vy *= f;
+  e.x += e.vx * dt; e.y += e.vy * dt;
+  if (e.x < 10) { e.x = 10; e.vx = Math.abs(e.vx) * .3; } if (e.x > WORLD - 10) { e.x = WORLD - 10; e.vx = -Math.abs(e.vx) * .3; }
+  if (e.y < 10) { e.y = 10; e.vy = Math.abs(e.vy) * .3; } if (e.y > WORLD - 10) { e.y = WORLD - 10; e.vy = -Math.abs(e.vy) * .3; }
+}
+
+// الذكاء الاصطناعي: مندفع / مخادع / ثقيل
+function botAI(e, dt) {
+  const tg = G.me.alive ? G.me : G.ents.find(q => q.alive && q.kind !== "bot");
+  if (!tg) return [0, 0];
+  const dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, ai = e.ai, sp = 1 + 0.04 * G.wave;
+  e.accMul = sp; ai.t -= dt;
+  if (ai.st === "tele") {                                     // تحذير قبل الاندفاع (وميض)
+    e.tele = 0.1; if (ai.t <= 0) { startDash(e, ai.dir[0], ai.dir[1]); ai.st = "chase"; ai.t = rnd(1.4, 2.6) / sp; } return [0, 0];
+  }
+  if (e.btype === "dash") {
+    if (ai.t <= 0 && e.dashCd <= 0) { ai.st = "tele"; ai.t = 0.45; ai.dir = [ux, uy]; return [0, 0]; }
+    return [ux * 0.8, uy * 0.8];
+  }
+  if (e.btype === "trick") {
+    if (ai.st === "feint") { if (ai.t <= 0) { ai.st = "chase"; ai.t = rnd(1.0, 2.0); } return [-ux, -uy]; }
+    if (ai.t <= 0) {
+      if (Math.random() < 0.5 && e.dashCd <= 0) { ai.st = "tele"; ai.t = 0.22; ai.dir = [ux, uy]; }
+      else { ai.st = "feint"; ai.t = 0.35; }
+      return [0, 0];
+    }
+    const hold = (d - 85) / 40, tx = -uy, ty = ux;             // يدور حولك ويحافظ على مسافة
+    return [ux * clamp(hold, -1, 1) + tx * 0.7, uy * clamp(hold, -1, 1) + ty * 0.7];
+  }
+  // ثقيل
+  if (d < 75 && e.dashCd <= 0 && ai.t <= 0) { ai.st = "tele"; ai.t = 0.6; ai.dir = [ux, uy]; return [0, 0]; }
+  if (ai.t <= 0) ai.t = 0.3;
+  return [ux * 0.6, uy * 0.6];
+}
+
+function startWave(n) {
+  G.wave = n; G.waveCleared = false; G.waveT0 = G.t; G.zoneR = C.R0;
+  G.ents = G.ents.filter(e => e.alive); const me = G.me;
+  const pool = n < 2 ? ["dash"] : n < 3 ? ["dash", "trick"] : ["dash", "trick", "heavy"];
+  const cnt = Math.min(5, 1 + Math.ceil(n / 1.5)), tot = cnt + 1, rad = 30 / Math.sin(Math.PI / tot);
+  me.x = CX; me.y = CY; me.vx = me.vy = 0; me.shield = 1.5;
+  const base = rnd(0, 6.283);
+  for (let i = 0; i < cnt; i++) {
+    const type = pool[(i + n) % pool.length], B = BOT[type], a = base + ((i + 1) / tot) * 6.283;
+    const e = makeEnt("bot" + n + "_" + i, B.name, makeLook(B.char), "bot", CX + Math.cos(a) * rad, CY + Math.sin(a) * rad,
+      { btype: type, r: B.r, m: B.m, size: B.size, maxv: B.maxv, dashMul: B.dashMul, shield: 1.2 });
+    G.ents.push(e);
+  }
+  burst(CX, CY, "#fff", 20); banner("الموجة " + n, 1.4);
+}
+
+function update(dt) {
+  G.anim += dt;
+  if (G.count > 0) {
+    G.count -= dt; const nn = Math.ceil(G.count);
+    if (nn !== G.lastCount && nn > 0) { G.lastCount = nn; banner(String(nn), 0.9); }
+    if (G.count <= 0) {
+      G.started = true;
+      if (G.mode === "solo") startWave(1); else { G.ents.forEach(e => e.shield = 1.5); banner("ابدأ!", 1); }
+    }
+    stepRemotes(dt); updateParts(dt); if (G.mode === "multi") Net.tick(G.me, false); return;
+  }
+  G.t += dt; const me = G.me;
+  for (const e of G.ents) tickTimers(e, dt);
+  // الدائرة
+  if (G.mode === "multi") G.zoneR = Math.max(C.RMIN, C.R0 - 2 * G.t);
+  else if (G.ents.some(e => e.kind === "bot" && e.alive)) G.zoneR = Math.max(50, C.R0 - (G.t - G.waveT0) * (2.2 + 0.12 * G.wave));
+  // الإدخال والذكاء الاصطناعي
+  const [ix, iy] = readInput(); if (me.alive && (ix || iy)) { me.fx = ix; me.fy = iy; }
+  const cmd = new Map();
+  for (const e of G.ents) { if (!e.alive) continue; if (e.kind === "me") cmd.set(e, [ix, iy]); else if (e.kind === "bot") cmd.set(e, botAI(e, dt)); }
+  applyRopes(dt);
+  for (const e of G.ents) { if (!e.alive || e.kind === "remote") continue; const c = cmd.get(e) || [0, 0]; moveEnt(e, dt, c[0], c[1]); }
+  stepRemotes(dt);
+  collisions();
+  // الخروج من الدائرة
+  for (const e of G.ents) {
+    if (!e.alive || e.kind === "remote") continue;
+    const out = Math.hypot(e.x - CX, e.y - CY) > G.zoneR;
+    if (out && e.shield <= 0) e.outT += dt; else e.outT = Math.max(0, e.outT - 2 * dt);
+    if (e.outT > C.OUT_LIMIT) kill(e, G.t - e.lastByT < 3 ? e.lastBy : "");
+  }
+  // مسار الاندفاع
+  for (const e of G.ents) if (e.alive && (e.dashT > 0 || e.flungT > 0) && Math.random() < 0.7) burst(e.x, e.y, e.flungT > 0 ? "#ff4d4d" : "#fff", 1);
+  // الموجات / الفوز
+  if (G.mode === "solo") {
+    if (!me.alive) return finish();
+    if (!G.ents.some(e => e.kind === "bot" && e.alive)) {
+      if (!G.waveCleared) { G.waveCleared = true; G.breakT = 2.2; reward(10 + 5 * G.wave, "اكتملت الموجة " + G.wave); banner("اكتملت الموجة " + G.wave + "!", 1.6); me.shield = Math.max(me.shield, 1.5); }
+      G.breakT -= dt; if (G.breakT <= 0) startWave(G.wave + 1);
+    }
+  } else {
+    const humans = G.ents.filter(e => e.alive);
+    if (G.t > 2 && humans.length <= 1) finish(humans[0] === me);
+    else if (!me.alive && !G.spectate) { G.spectate = true; banner("تم إقصاؤك 💀", 1.6); }
+  }
+  updateParts(dt);
+  if (G.mode === "multi") Net.tick(me, false);
+}
+function stepRemotes(dt) {
+  const now = performance.now();
+  for (const e of G.ents) {
+    if (e.kind !== "remote" || !e.alive) continue;
+    const age = Math.min(0.6, (now - e.recvAt) / 1000), k = 1 - Math.exp(-10 * dt);
+    e.vx = e.rvx; e.vy = e.rvy; e.x += (e.rx + e.rvx * age - e.x) * k; e.y += (e.ry + e.rvy * age - e.y) * k;
+    e.dashT = e.rdash ? 0.1 : 0;
+    if (G.started && now - e.recvAt > C.STALE_MS) { e.alive = false; e.deathBy = ""; }   // انقطع اتصاله
+  }
+}
+function applyRopes(dt) {
+  const al = G.ents.filter(e => e.alive), n = al.length; G.links = []; if (n < 2) return;
+  const pairs = n === 2 ? [[al[0], al[1]]] : al.map((e, i) => [e, al[(i + 1) % n]]);
+  for (const [a, b] of pairs) {
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const t = clamp((d - C.REST) / (C.MAXLEN - C.REST), 0, 1); G.links.push({ a, b, d, t });
+    if (d > C.REST) {
+      const f = C.KR * (d - C.REST) * dt;
+      if (a.kind !== "remote") { a.vx += ux * f / a.m; a.vy += uy * f / a.m; }
+      if (b.kind !== "remote") { b.vx -= ux * f / b.m; b.vy -= uy * f / b.m; }
+    }
+    if (d >= C.MAXLEN) { fling(a, ux, uy); fling(b, -ux, -uy); }
+  }
+}
+function collisions() {
+  const al = G.ents.filter(e => e.alive);
+  for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
+    const a = al[i], b = al[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = a.r + b.r;
+    if (d < min) {
+      const ov = (min - d), ux = dx / d, uy = dy / d, ra = a.kind === "remote", rb = b.kind === "remote";
+      if (!ra && !rb) { const w = a.m + b.m; a.x -= ux * ov * b.m / w; a.y -= uy * ov * b.m / w; b.x += ux * ov * a.m / w; b.y += uy * ov * a.m / w; }
+      else if (!ra) { a.x -= ux * ov * .5; a.y -= uy * ov * .5; } else if (!rb) { b.x += ux * ov * .5; b.y += uy * ov * .5; }
+    }
+    if (d < min + 3) {
+      const pw = (e) => e.dashT > 0 ? 1 : e.flungT > 0 ? 0.7 : 0;
+      if (a.kind !== "remote" && pw(a) > 0) applyHit(a, b, pw(a));
+      if (b.kind !== "remote" && pw(b) > 0) applyHit(b, a, pw(b));
+    }
+  }
+}
+function updateParts(dt) {
+  for (const p of G.parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .92; p.vy *= .92; }
+  G.parts = G.parts.filter(p => p.t > 0); G.shake = Math.max(0, G.shake - dt * 22);
+}
+function finish(win) {
+  if (G.over) return; G.over = true; const me = G.me;
+  let title, extra = "";
+  if (G.mode === "multi") {
+    if (win) { reward(REWARD.win, "فوز!"); title = "🏆 فزت!"; } else title = me.alive ? "تعادل" : "💀 خسرت";
+    Net.tick(me, true);
+  } else { title = "💀 انتهت المحاولة"; extra = "<div class='stat'><span>وصلت للموجة</span><b>" + G.wave + "</b></div>"; }
+  UI.showOver(title, extra);
+}
+
+/* ======================== 7) الرسم على الـcanvas ======================== */
+const cv = $("cv"), ctx = cv.getContext("2d");
+function layout() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  view.dpr = dpr; view.w = cv.width = Math.round(innerWidth * dpr); view.h = cv.height = Math.round(innerHeight * dpr);
+  const s = Math.floor(Math.min(view.w, view.h) / WORLD * 0.98 * 4) / 4;
+  view.s = Math.max(0.5, s); view.ox = Math.round((view.w - WORLD * view.s) / 2); view.oy = Math.round((view.h - WORLD * view.s) / 2 - view.h * 0.02);
+  view.cell = Math.max(2, Math.round(2 * view.s));
+}
+addEventListener("resize", layout); addEventListener("orientationchange", () => setTimeout(layout, 120)); layout();
+const X = x => view.ox + x * view.s, Y = y => view.oy + y * view.s;
+const lerpHex = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return "rgb(" + A.map((v, i) => Math.round(lerp(v, B[i], t))).join(",") + ")"; };
+const tensionColor = t => t < 0.5 ? lerpHex("#4be36a", "#ffd23f", t / 0.5) : lerpHex("#ffd23f", "#ff3b3b", (t - 0.5) / 0.5);
+
+function drawBg() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#1b1230"; ctx.fillRect(0, 0, view.w, view.h);
+  const T = 20 * view.s; ctx.fillStyle = "#211638";
+  const x0 = Math.floor(-view.ox / T) - 1, x1 = Math.ceil((view.w - view.ox) / T) + 1, y0 = Math.floor(-view.oy / T) - 1, y1 = Math.ceil((view.h - view.oy) / T) + 1;
+  for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) if ((tx + ty) & 1) ctx.fillRect(Math.round(view.ox + tx * T), Math.round(view.oy + ty * T), Math.ceil(T), Math.ceil(T));
+}
+function drawZone() {
+  const R = G ? G.zoneR : C.R0, cx = X(CX), cy = Y(CY), r = R * view.s;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, view.w, view.h); ctx.arc(cx, cy, r, 0, 6.2832, true); ctx.fillStyle = "rgba(10,3,24,.62)"; ctx.fill("evenodd"); ctx.restore();
+  // أرضية الساحة
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.2832); ctx.clip(); ctx.fillStyle = "#2f2150";
+  const T = 20 * view.s; for (let ty = 0; ty < 20; ty++) for (let tx = 0; tx < 20; tx++) if ((tx + ty) & 1) ctx.fillRect(Math.round(view.ox + tx * T), Math.round(view.oy + ty * T), Math.ceil(T), Math.ceil(T));
+  ctx.restore();
+  // حدّ بكسلي
+  const cell = view.cell, n = Math.max(24, Math.round(R * 0.9)); ctx.fillStyle = G && G.me && G.me.outT > 0 ? "#ff4d4d" : "#ff9f3f";
+  for (let i = 0; i < n; i++) { if (i & 1) continue; const a = i / n * 6.2832; const px = Math.round((cx + Math.cos(a) * r) / cell) * cell, py = Math.round((cy + Math.sin(a) * r) / cell) * cell; ctx.fillRect(px - cell / 2, py - cell / 2, cell, cell); }
+}
+function drawRopes() {
+  const bs = Math.max(3, Math.round(view.cell * 1.4));
+  for (const L of G.links) {
+    const { a, b, d, t } = L, n = Math.max(3, Math.floor(d / 4.5)), sag = Math.max(0, C.REST - d) * 0.55, amp = t > 0.55 ? (t - 0.55) * 6 : 0, col = tensionColor(t);
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n; let x = lerp(a.x, b.x, u), y = lerp(a.y, b.y, u) + Math.sin(Math.PI * u) * sag;
+      if (amp && i > 0 && i < n) { x += rnd(-amp, amp); y += rnd(-amp, amp); }
+      pts.push([Math.round(X(x) / bs) * bs, Math.round(Y(y) / bs) * bs]);
+    }
+    ctx.fillStyle = "#0b0618"; for (const p of pts) ctx.fillRect(p[0] - bs, p[1] - bs, bs * 2, bs * 2);
+    ctx.fillStyle = col; for (const p of pts) ctx.fillRect(p[0] - bs / 2, p[1] - bs / 2, bs, bs);
+  }
+}
+function drawEnt(e) {
+  const cell = view.cell, scale = e.size, c = Math.max(cell, Math.round(cell * scale)), px = c * 16;
+  const bob = (Math.hypot(e.vx, e.vy) > 20 && Math.floor(G.anim * 9) % 2) ? c : 0;
+  const cx = X(e.x), cy = Y(e.y);
+  const dx = Math.round(cx - px / 2), dy = Math.round(cy - px * 0.6 - bob);
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(Math.round(cx - px * 0.28), Math.round(cy + px * 0.34), Math.round(px * 0.56), Math.max(2, c));
+  ctx.save();
+  if (!e.alive) ctx.globalAlpha = 0.3;
+  if (e.tele > 0 && Math.floor(G.anim * 20) % 2) ctx.globalAlpha = 0.45;
+  const flip = e.vx < -8 || (Math.abs(e.vx) <= 8 && e.fx < 0);
+  if (flip) { ctx.translate(dx + px, dy); ctx.scale(-1, 1); ctx.drawImage(lookCanvas(e.look), 0, 0, px, px); } else ctx.drawImage(lookCanvas(e.look), dx, dy, px, px);
+  ctx.restore();
+  if (!e.alive) return;
+  // التأثيرات: درع + مؤشر توتر
+  if (e.shield > 0 && (e.shield > 0.5 || Math.floor(G.anim * 12) % 2)) { ctx.globalAlpha = 0.85; ctx.drawImage(shieldCanvas, Math.round(cx - px * 0.65), Math.round(cy - px * 0.78), px * 1.3, px * 1.3); ctx.globalAlpha = 1; }
+  let tmax = 0; for (const L of G.links) if (L.a === e || L.b === e) tmax = Math.max(tmax, L.t);
+  if (tmax > 0.7 && (e.kind === "me" || e.kind === "remote")) {
+    const col = tensionColor(tmax), u = c, bx = Math.round(cx - u / 2), by = Math.round(dy - u * 4 - (Math.floor(G.anim * 8) % 2) * u * 0.5);
+    ctx.fillStyle = "#0b0618"; ctx.fillRect(bx - u, by - u, u * 3, u * 6); ctx.fillStyle = col; ctx.fillRect(bx, by, u, u * 3); ctx.fillRect(bx, by + u * 4, u, u);
+  }
+  if (e.tele > 0) { const u = c, bx = Math.round(cx - u / 2), by = Math.round(dy - u * 3); ctx.fillStyle = "#ff4d4d"; ctx.fillRect(bx, by, u, u * 2); ctx.fillRect(bx, by + u * 3 - 1, u, u); }
+  if (e.kind === "me") { ctx.fillStyle = "#ffd23f"; const u = Math.max(2, c); ctx.fillRect(Math.round(cx - u), Math.round(cy + px * 0.55), u * 2, u); }
+  else if (e.kind === "remote") { ctx.font = "700 " + Math.round(11 * view.dpr) + "px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#0b0618"; ctx.lineWidth = 3 * view.dpr; ctx.strokeText(e.name, cx, dy - 4 * view.dpr); ctx.fillText(e.name, cx, dy - 4 * view.dpr); }
+}
+function render() {
+  drawBg();
+  if (!G) { drawZone(); return; }
+  let sx = 0, sy = 0; if (G.shake > 0) { sx = rnd(-G.shake, G.shake) * view.dpr * 0.5; sy = rnd(-G.shake, G.shake) * view.dpr * 0.5; }
+  ctx.save(); ctx.translate(sx, sy);
+  drawZone(); drawRopes();
+  [...G.ents].sort((a, b) => a.y - b.y).forEach(drawEnt);
+  for (const p of G.parts) { const z = Math.max(2, Math.round(p.z * view.s)); ctx.fillStyle = p.c; ctx.fillRect(Math.round(X(p.x)), Math.round(Y(p.y)), z, z); }
+  ctx.restore();
+  // عصا التحكم الافتراضية
+  const s = input.stick; if (s && !G.over) {
+    const d = view.dpr, R = 44 * d; ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 3 * d; ctx.strokeRect(s.x0 * d - R, s.y0 * d - R, R * 2, R * 2);
+    const dx = s.x - s.x0, dy = s.y - s.y0, l = Math.hypot(dx, dy) || 1, m = Math.min(l, 44); ctx.fillStyle = "rgba(255,210,63,.8)"; ctx.fillRect(s.x0 * d + dx / l * m * d - 12 * d, s.y0 * d + dy / l * m * d - 12 * d, 24 * d, 24 * d);
+  }
+  // تحذير الخروج من الدائرة
+  if (G.me.outT > 0 && G.me.alive) { ctx.strokeStyle = "rgba(255,40,40," + (0.25 + 0.5 * Math.min(1, G.me.outT / C.OUT_LIMIT)) + ")"; ctx.lineWidth = 14 * view.dpr; ctx.strokeRect(0, 0, view.w, view.h); }
+  UI.hud();
+}
+
+/* ======================== 8) الإدخال ======================== */
+addEventListener("keydown", e => {
+  input.keys[e.code] = true;
+  if (G && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
+  if ((e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyJ") && !e.repeat) doDash();
+});
+addEventListener("keyup", e => { input.keys[e.code] = false; });
+addEventListener("blur", () => { input.keys = {}; input.stick = null; });
+cv.addEventListener("pointerdown", e => { if (!G || G.over || input.stick) return; cv.setPointerCapture(e.pointerId); input.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; });
+cv.addEventListener("pointermove", e => { const s = input.stick; if (s && s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; } });
+const endStick = e => { if (input.stick && input.stick.id === e.pointerId) input.stick = null; };
+cv.addEventListener("pointerup", endStick); cv.addEventListener("pointercancel", endStick);
+$("dashBtn").addEventListener("pointerdown", e => { e.preventDefault(); doDash(); });
+document.addEventListener("contextmenu", e => e.preventDefault());
+
+/* ======================== 9) الواجهة ======================== */
+let bannerTimer = null;
+function banner(text, secs) { const b = $("banner"); b.textContent = text; b.classList.add("on"); clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove("on"), (secs || 1) * 1000); }
+let toastTimer = null;
+function toast(t) { const b = $("toast"); b.textContent = t; b.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => b.classList.remove("on"), 1800); }
+
+const SCREENS = ["pick", "menu", "lobby", "modal", "over"];
+let screenNow = "";
+function show(id) { screenNow = id; SCREENS.forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+function hideAllScreens() { screenNow = ""; SCREENS.forEach(s => $(s).classList.add("hidden")); }
+const sanitizeName = s => String(s || "").replace(/[<>&"'`\\]/g, "").trim().slice(0, 12);
+
+const UI = {
+  refreshCoins() { const t = "🪙 " + save.coins; ["menuCoins", "mCoins"].forEach(i => { $(i).textContent = t; }); },
+  setSync(s) { UI.sync = s; UI.setNet(); },
+  setNet() {
+    const el = $("netStatus"); if (!el) return;
+    let t, cls = "status";
+    if (Net.ready) { t = "● متصل بالإنترنت" + (UI.sync === "err" ? " — تعذّر حفظ العملات سحابيًا (محفوظة على جهازك)" : " — العملات تُحفظ سحابيًا"); cls += UI.sync === "err" ? " err" : " ok"; }
+    else if (Net.error) { t = "○ بدون اتصال (" + Net.error + ") — الفردي يعمل، والغرف غير متاحة"; cls += " err"; }
+    else t = "… جاري الاتصال";
+    el.className = cls; el.textContent = t;
+    $("createBtn").disabled = !Net.ready; $("joinBtn").disabled = !Net.ready;
+  },
+  afterPull() { if (save.picked && screenNow === "pick") { UI.goMenu(); } UI.refreshMenu(); UI.setSync("ok"); },
+  goMenu() { Game.exit(); hideGame(); show("menu"); UI.refreshMenu(); },
+  refreshMenu() { $("menuName").value = save.name; drawLookTo($("heroCv"), save.look); UI.refreshCoins(); UI.setNet(); },
+  enterGame() { hideAllScreens(); $("hud").classList.remove("hidden"); $("dashBtn").classList.remove("hidden"); $("hint").classList.remove("hidden"); input.stick = null; },
+  hud() {
+    if (!G) return; const me = G.me;
+    $("hudCoins").textContent = "🪙 +" + G.earned;
+    const alive = G.ents.filter(e => e.alive && e.kind !== "bot").length;
+    $("hudMid").textContent = G.mode === "solo" ? ("الموجة " + G.wave + " · إقصاءات " + G.kills) : ("الأحياء " + alive + "/" + G.ents.length + " · الدائرة " + Math.round(G.zoneR));
+    const cd = me.dashCd > 0 ? clamp(me.dashCd / C.DASH_CD, 0, 1) : 0; $("dashBtn").style.setProperty("--cd", cd.toFixed(2));
+  },
+  showOver(title, extra) {
+    $("overTitle").textContent = title;
+    $("overStats").innerHTML = "<div class='stat'><span>إقصاءات</span><b>" + G.kills + "</b></div><div class='stat'><span>عملات هذه المباراة</span><b>🪙 " + G.earned + "</b></div>" + extra + "<div class='stat'><span>رصيدك</span><b>🪙 " + save.coins + "</b></div>";
+    $("againBtn").textContent = G.mode === "solo" ? "العب مجددًا" : "العودة للغرفة";
+    $("dashBtn").classList.add("hidden"); $("hint").classList.add("hidden"); show("over");
+  },
+  toast
+};
+function hideGame() { $("hud").classList.add("hidden"); $("dashBtn").classList.add("hidden"); $("hint").classList.add("hidden"); $("banner").classList.remove("on"); }
+
+// ---- شاشة الاختيار
+let pickChar = "boy";
+document.querySelectorAll(".pick").forEach(b => { drawLookTo(b.querySelector("canvas"), makeLook(b.dataset.c)); b.addEventListener("click", () => { pickChar = b.dataset.c; document.querySelectorAll(".pick").forEach(x => x.classList.toggle("on", x === b)); }); });
+document.querySelector('.pick[data-c="boy"]').classList.add("on");
+$("pickGo").addEventListener("click", () => {
+  const nm = sanitizeName($("pickName").value) || ("لاعب" + Math.floor(rnd(100, 999)));
+  save.name = nm; save.look = makeLook(pickChar); save.picked = true; persist(); UI.goMenu();
+});
+// ---- القائمة
+$("menuName").addEventListener("change", e => { const v = sanitizeName(e.target.value); if (v.length >= 1) { save.name = v; persist(); } e.target.value = save.name; });
+$("soloBtn").addEventListener("click", () => Game.startSolo());
+$("createBtn").addEventListener("click", async () => {
+  $("createBtn").disabled = true;
+  try { const code = await Net.createRoom(Number($("maxSel").value)); openLobby(code); }
+  catch (e) { console.error(e); toast("تعذّر إنشاء الغرفة — تأكد من قواعد Firestore"); }
+  UI.setNet();
+});
+$("joinBtn").addEventListener("click", async () => {
+  const code = $("codeIn").value.trim().toUpperCase(); if (code.length !== 5) return toast("اكتب كود الغرفة (5 خانات)");
+  $("joinBtn").disabled = true;
+  try { await Net.joinRoom(code); openLobby(code); }
+  catch (e) { const m = { notfound: "الغرفة غير موجودة", started: "المباراة بدأت بالفعل", full: "الغرفة ممتلئة" }[e.message]; if (!m) console.error(e); toast(m || "تعذّر الانضمام"); }
+  UI.setNet();
+});
+// ---- الغرفة
+function openLobby(code) { $("lobbyCode").textContent = code; show("lobby"); renderLobby(); }
+function renderLobby() {
+  const r = Net.room; if (!r) return; const box = $("lobbyList"); box.innerHTML = "";
+  const max = r.data ? r.data.max : 6;
+  r.players.forEach(p => {
+    const row = document.createElement("div"); row.className = "pl";
+    const c = document.createElement("canvas"); c.width = 16; c.height = 16; drawLookTo(c, { char: null, ...p.look });
+    const n = document.createElement("span"); n.className = "grow"; n.textContent = (r.data && r.data.host === p.uid ? "👑 " : "") + p.name + (p.uid === Net.uid ? " (أنت)" : "");
+    row.append(c, n); box.appendChild(row);
+  });
+  const left = max - r.players.length; $("lobbyMsg").textContent = left > 0 ? "بانتظار اللاعبين… (" + r.players.length + "/" + max + ")" : "الغرفة مكتملة";
+  const sb = $("startBtn"); sb.classList.toggle("hidden", !r.host); sb.disabled = r.players.length < 2;
+}
+$("copyBtn").addEventListener("click", () => { const c = $("lobbyCode").textContent; try { navigator.clipboard.writeText(c); toast("تم نسخ الكود"); } catch (e) { toast(c); } });
+$("startBtn").addEventListener("click", () => { $("startBtn").disabled = true; Net.startMatch().catch(e => { console.error(e); toast("تعذّر البدء"); renderLobby(); }); });
+$("leaveBtn").addEventListener("click", async () => { await Net.leave(); UI.goMenu(); });
+Net.h.room = data => {
+  const r = Net.room; if (!r) return;
+  if (!data) { Net.room = null; r.unsubs.forEach(u => { try { u(); } catch (e) {} }); Game.exit(); hideGame(); show("menu"); UI.refreshMenu(); toast("أُغلقت الغرفة"); return; }
+  r.data = data;
+  if (data.state === "play" && data.startAt && data.startAt !== r.seenStart && !G) Game.startMulti(data);
+  if (screenNow === "lobby") renderLobby();
+};
+Net.h.players = list => { if (screenNow === "lobby") renderLobby(); Game.onPlayers(list); };
+
+// ---- نهاية المباراة والخروج
+$("againBtn").addEventListener("click", async () => {
+  if (!G) return;
+  if (G.mode === "solo") { G = null; Game.startSolo(); }
+  else { G = null; hideGame(); await Net.backToLobby(); show("lobby"); renderLobby(); }
+});
+$("menuBtn").addEventListener("click", () => UI.goMenu());
+$("exitBtn").addEventListener("click", () => { if (!G) return; if (G.mode === "multi" && !G.over && !confirm("الخروج من المباراة؟")) return; UI.goMenu(); });
+
+// ---- المتجر / أغراضي
+const modal = { mode: "shop", tab: "char" };
+function openModal(mode) { modal.mode = mode; modal.tab = modal.tab || "char"; show("modal"); renderModal(); }
+function previewLook(slot, id) {
+  const l = { ...save.look }; if (slot === "char") return { char: id, ...byId("char", id).look }; l[slot] = id; return l;
+}
+function renderModal() {
+  $("mTitle").textContent = modal.mode === "shop" ? "🛒 المتجر" : "🎒 أغراضي"; UI.refreshCoins(); drawLookTo($("mPrev"), save.look);
+  const tabs = $("mTabs"); tabs.innerHTML = "";
+  SLOTS.forEach(s => { const b = document.createElement("button"); b.textContent = SLOT_NAME[s]; b.className = s === modal.tab ? "on" : ""; b.addEventListener("click", () => { modal.tab = s; renderModal(); }); tabs.appendChild(b); });
+  const grid = $("mGrid"); grid.innerHTML = ""; const slot = modal.tab;
+  const curId = slot === "char" ? save.look.char : save.look[slot];
+  const mkCard = (id, name, prevLook, btnText, btnCls, onClick, disabled, price, eq) => {
+    const card = document.createElement("div"); card.className = "card" + (eq ? " eq" : "");
+    const c = document.createElement("canvas"); c.width = 16; c.height = 16; drawLookTo(c, prevLook);
+    const n = document.createElement("div"); n.textContent = name;
+    const p = document.createElement("div"); p.className = "price"; p.textContent = price || "\u00a0";
+    const b = document.createElement("button"); b.textContent = btnText; if (btnCls) b.className = btnCls; b.disabled = !!disabled; b.addEventListener("click", onClick);
+    card.append(c, n, p, b); grid.appendChild(card);
+  };
+  if (modal.mode === "inv" && REMOVABLE[slot]) {
+    mkCard(null, "بدون", previewLook(slot, null), curId == null ? "✓ مُزال" : "إزالة", curId == null ? "alt" : "bad", () => { equip(slot, null); renderModal(); }, curId == null, "", curId == null);
+  }
+  CAT[slot].forEach(it => {
+    const owned = isOwned(slot, it.id), eq = it.id === curId;
+    if (modal.mode === "inv" && !owned) return;
+    const pl = previewLook(slot, it.id);
+    if (modal.mode === "shop") {
+      if (owned) mkCard(it.id, it.n, pl, eq ? "✓ مرتدى" : "البس", eq ? "alt" : "good", () => { equip(slot, it.id); renderModal(); }, eq, "مملوك", eq);
+      else mkCard(it.id, it.n, pl, "شراء", "", () => { if (buy(slot, it.id)) { toast("تم الشراء ✔"); renderModal(); } else toast("رصيدك لا يكفي"); }, save.coins < it.p, "🪙 " + it.p, false);
+    } else {
+      mkCard(it.id, it.n, pl, eq ? (REMOVABLE[slot] ? "إزالة" : "✓ مرتدى") : "البس", eq ? (REMOVABLE[slot] ? "bad" : "alt") : "good",
+        () => { if (eq && REMOVABLE[slot]) equip(slot, null); else equip(slot, it.id); renderModal(); }, eq && !REMOVABLE[slot], "", eq);
+    }
+  });
+}
+$("shopBtn").addEventListener("click", () => openModal("shop"));
+$("invBtn").addEventListener("click", () => openModal("inv"));
+$("mClose").addEventListener("click", () => { show("menu"); UI.refreshMenu(); });
+
+/* ======================== 10) التشغيل ======================== */
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (G) { if (!G.over) update(dt); else { G.anim += dt; updateParts(dt); stepRemotes(dt); } }
+  render(); requestAnimationFrame(frame);
+}
+function boot() {
+  loadLocal();
+  if (save.picked && save.name) { show("menu"); UI.refreshMenu(); } else { $("pickName").value = save.name; show("pick"); }
+  Net.init(); UI.setNet();
+  requestAnimationFrame(frame);
+  setInterval(() => { if (screenNow === "menu") drawLookTo($("heroCv"), save.look); }, 1000);
+}
+boot();
+</script>
+</body>
+</html>
