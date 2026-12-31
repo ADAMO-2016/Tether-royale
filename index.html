@@ -164,7 +164,8 @@
     <div class="row">
       <button id="shopBtn" class="grow">🛒 المتجر</button>
       <button id="invBtn" class="grow alt">🎒 أغراضي</button>
-      <button id="sndBtn" class="alt" aria-label="الصوت">🔊</button>
+      <button id="musBtn" class="alt" aria-label="الموسيقى">🎵</button>
+      <button id="sndBtn" class="alt" aria-label="المؤثرات">🔊</button>
     </div>
   </div>
 </div>
@@ -1023,7 +1024,54 @@ const Sfx = {
   }
 };
 try { Sfx.mute = localStorage.getItem("tr_mute") === "1"; } catch (e) {}
-["pointerdown", "touchend", "keydown"].forEach(ev => addEventListener(ev, () => Sfx.unlock(), { passive: true }));
+
+/* موسيقى أركيد خفيفة مولَّدة (Am – F – C – G): باس مثلثي + أربيجيو نبضي + لحن متقطع + طبل وهاي-هات هادئين */
+const Music = {
+  on: true, timer: null, step: 0, next: 0, master: null, pulse: null, hat: null,
+  init() {
+    const c = Sfx.ctx; this.master = c.createGain(); this.master.gain.value = 0.07; this.master.connect(c.destination);
+    const re = new Float32Array(24), im = new Float32Array(24);
+    for (let n = 1; n < 24; n++) im[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * 0.25);   // موجة نبضية 25% (صوت 8-بت)
+    this.pulse = c.createPeriodicWave(re, im);
+    const len = (c.sampleRate * 0.1) | 0; this.hat = c.createBuffer(1, len, c.sampleRate);
+    const d = this.hat.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  },
+  start() {
+    if (!this.on || !Sfx.ctx || this.timer) return; if (!this.master) this.init();
+    this.next = Sfx.ctx.currentTime + 0.1; this.timer = setInterval(() => this.sched(), 30);
+  },
+  stop() { clearInterval(this.timer); this.timer = null; },
+  tone(f, t, dur, type, vol) {
+    const c = Sfx.ctx, o = c.createOscillator(), g = c.createGain();
+    if (type === "pulse") o.setPeriodicWave(this.pulse); else o.type = type;
+    o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  },
+  sched() {
+    const c = Sfx.ctx; if (!c) return;
+    const hot = (typeof G !== "undefined" && G && G.started && !G.over) ? clamp((C.R0 - G.zoneR) / 140, 0, 1) : 0;   // يتسارع مع انكماش الدائرة
+    const sd = 60 / (118 + 30 * hot) / 2;
+    while (this.next < c.currentTime + 0.2) { this.play(this.step, this.next, sd); this.next += sd; this.step++; }
+  },
+  play(i, t, sd) {
+    const CH = [{ r: 110, t: [220, 261.63, 329.63, 440] }, { r: 87.31, t: [174.61, 220, 261.63, 349.23] }, { r: 130.81, t: [261.63, 329.63, 392, 523.25] }, { r: 98, t: [196, 246.94, 293.66, 392] }];
+    const ch = CH[Math.floor(i / 8) % 4], s = i % 8;
+    this.tone(ch.t[[0, 1, 2, 3, 2, 1, 2, 3][s]], t, sd * 0.85, "pulse", 0.32);                 // أربيجيو
+    if (s % 2 === 0) this.tone(s % 4 === 0 ? ch.r : ch.r * 2, t, sd * 1.7, "triangle", 0.85);   // باس
+    if ((s === 0 || s === 3 || s === 6) && Math.random() < 0.45) { const P = [440, 523.25, 587.33, 659.25, 783.99, 880]; this.tone(P[Math.floor(Math.random() * P.length)], t, sd * 1.4, "square", 0.16); }
+    if (s % 4 === 0) {                                                                         // طبل ناعم
+      const o = Sfx.ctx.createOscillator(), g = Sfx.ctx.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.16);
+    }
+    if (s % 2 === 1) {                                                                         // هاي-هات
+      const n = Sfx.ctx.createBufferSource(), hp = Sfx.ctx.createBiquadFilter(), g = Sfx.ctx.createGain(); n.buffer = this.hat; hp.type = "highpass"; hp.frequency.value = 7000;
+      g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); n.connect(hp); hp.connect(g); g.connect(this.master); n.start(t); n.stop(t + 0.06);
+    }
+  }
+};
+try { Music.on = localStorage.getItem("tr_music") !== "0"; } catch (e) {}
+["pointerdown", "touchend", "keydown"].forEach(ev => addEventListener(ev, () => { Sfx.unlock(); Music.start(); }, { passive: true }));
+document.addEventListener("visibilitychange", () => { if (document.hidden) Music.stop(); else Music.start(); });
 
 /* ======================== 8) الإدخال ======================== */
 addEventListener("keydown", e => {
@@ -1185,6 +1233,9 @@ function renderModal() {
 $("shopBtn").addEventListener("click", () => openModal("shop"));
 $("invBtn").addEventListener("click", () => openModal("inv"));
 $("sndBtn").textContent = Sfx.mute ? "🔇" : "🔊";
+const setMus = () => { $("musBtn").textContent = Music.on ? "🎵" : "🔕"; };
+setMus();
+$("musBtn").addEventListener("click", () => { Music.on = !Music.on; try { localStorage.setItem("tr_music", Music.on ? "1" : "0"); } catch (e) {} if (Music.on) Music.start(); else Music.stop(); setMus(); });
 $("sndBtn").addEventListener("click", () => { Sfx.mute = !Sfx.mute; try { localStorage.setItem("tr_mute", Sfx.mute ? "1" : "0"); } catch (e) {} $("sndBtn").textContent = Sfx.mute ? "🔇" : "🔊"; });
 $("mClose").addEventListener("click", () => { show("menu"); UI.refreshMenu(); });
 
