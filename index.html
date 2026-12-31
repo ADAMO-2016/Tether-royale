@@ -164,6 +164,7 @@
     <div class="row">
       <button id="shopBtn" class="grow">🛒 المتجر</button>
       <button id="invBtn" class="grow alt">🎒 أغراضي</button>
+      <button id="sndBtn" class="alt" aria-label="الصوت">🔊</button>
     </div>
   </div>
 </div>
@@ -632,6 +633,7 @@ function burst(x, y, color, n) { if (!G) return; for (let i = 0; i < n; i++) { c
 
 function kill(e, by) {
   if (!e.alive) return;
+  if (e.outT > 0) Sfx.burn(0.22);
   if (G.mode === "tutorial") {                       // في التعليم لا أحد يموت فعليًا
     burst(e.x, e.y, "#ffd23f", 14);
     if (e.kind === "me") { e.x = CX; e.y = CY; e.vx = e.vy = 0; e.shield = 2; e.outT = 0; banner("حاول مرة أخرى 💪", 1); }
@@ -781,6 +783,15 @@ function update(dt) {
     if (out && e.shield <= 0) e.outT += dt; else e.outT = Math.max(0, e.outT - 2 * dt);
     if (e.outT > C.OUT_LIMIT) kill(e, G.t - e.lastByT < 3 ? e.lastBy : "");
   }
+  // الاحتراق خارج الدائرة: شرر + صوت حرق خفيف
+  let anyBurn = false, meBurn = false;
+  for (const e of G.ents) {
+    if (!e.alive || e.shield > 0 || Math.hypot(e.x - CX, e.y - CY) <= G.zoneR) continue;
+    anyBurn = true; if (e === me) meBurn = true;
+    if (Math.random() < 0.7) G.parts.push({ x: e.x + rnd(-6, 6), y: e.y + rnd(-2, 8), vx: rnd(-12, 12), vy: -rnd(30, 75), t: rnd(0.3, 0.6), c: Math.random() < 0.5 ? "#ff5a1f" : "#ffd23f", z: rnd(2, 3.5) });
+  }
+  G.burnT = (G.burnT || 0) - dt;
+  if (anyBurn && G.burnT <= 0) { Sfx.burn(meBurn ? 0.18 : 0.07); G.burnT = rnd(0.1, 0.2); }
   // مسار الاندفاع
   for (const e of G.ents) if (e.alive && (e.dashT > 0 || e.flungT > 0) && Math.random() < 0.7) burst(e.x, e.y, e.flungT > 0 ? "#ff4d4d" : "#fff", 1);
   // الموجات / الفوز
@@ -887,6 +898,8 @@ function finish(win) {
 
 /* ======================== 7) الرسم على الـcanvas ======================== */
 const cv = $("cv"), ctx = cv.getContext("2d");
+const tintCv = document.createElement("canvas"); tintCv.width = tintCv.height = 16; const tintG = tintCv.getContext("2d");
+function tinted(src, a) { tintG.globalCompositeOperation = "source-over"; tintG.clearRect(0, 0, 16, 16); tintG.drawImage(src, 0, 0); tintG.globalCompositeOperation = "source-atop"; tintG.fillStyle = "rgba(255,40,20," + a + ")"; tintG.fillRect(0, 0, 16, 16); return tintCv; }
 let renderDt = 0;
 function layout() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -900,23 +913,31 @@ const X = x => view.ox + x * view.s, Y = y => view.oy + y * view.s;
 const lerpHex = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return "rgb(" + A.map((v, i) => Math.round(lerp(v, B[i], t))).join(",") + ")"; };
 const tensionColor = t => t < 0.5 ? lerpHex("#4be36a", "#ffd23f", t / 0.5) : lerpHex("#ffd23f", "#ff3b3b", (t - 0.5) / 0.5);
 
-function drawBg() {
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = "#1b1230"; ctx.fillRect(0, 0, view.w, view.h);
-  const T = 20 * view.s; ctx.fillStyle = "#211638";
-  const x0 = Math.floor(-view.ox / T) - 1, x1 = Math.ceil((view.w - view.ox) / T) + 1, y0 = Math.floor(-view.oy / T) - 1, y1 = Math.ceil((view.h - view.oy) / T) + 1;
-  for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) if ((tx + ty) & 1) ctx.fillRect(Math.round(view.ox + tx * T), Math.round(view.oy + ty * T), Math.ceil(T), Math.ceil(T));
-}
+function drawBg() { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.fillStyle = "#5c1208"; ctx.fillRect(0, 0, view.w, view.h); }
+const hash2 = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+const LAVA = ["#5c1208", "#8a1d0a", "#b8300f", "#e2501a", "#ff7f2a", "#ffb84a"];
+// كل الأرضية مربعات 10×10 وحدة: داخل نصف قطر الدائرة عشب، وخارجه لافا متحركة. الدائرة تصغر فيتقلص العشب وتتمدد اللافا
 function drawZone() {
-  const R = G ? G.zoneR : C.R0, cx = X(CX), cy = Y(CY), r = R * view.s;
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, view.w, view.h); ctx.arc(cx, cy, r, 0, 6.2832, true); ctx.fillStyle = "rgba(10,3,24,.62)"; ctx.fill("evenodd"); ctx.restore();
-  // أرضية الساحة
-  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.2832); ctx.clip(); ctx.fillStyle = "#2f2150";
-  const T = 20 * view.s; for (let ty = 0; ty < 20; ty++) for (let tx = 0; tx < 20; tx++) if ((tx + ty) & 1) ctx.fillRect(Math.round(view.ox + tx * T), Math.round(view.oy + ty * T), Math.ceil(T), Math.ceil(T));
-  ctx.restore();
-  // حدّ بكسلي
-  const cell = view.cell, n = Math.max(24, Math.round(R * 0.9)); ctx.fillStyle = G && G.me && G.me.outT > 0 ? "#ff4d4d" : "#ff9f3f";
-  for (let i = 0; i < n; i++) { if (i & 1) continue; const a = i / n * 6.2832; const px = Math.round((cx + Math.cos(a) * r) / cell) * cell, py = Math.round((cy + Math.sin(a) * r) / cell) * cell; ctx.fillRect(px - cell / 2, py - cell / 2, cell, cell); }
+  const R = G ? G.zoneR : C.R0, tm = G ? G.anim : performance.now() / 1000, T = 10 * view.s;
+  const x0 = Math.floor(-view.ox / T) - 1, x1 = Math.ceil((view.w - view.ox) / T) + 1, y0 = Math.floor(-view.oy / T) - 1, y1 = Math.ceil((view.h - view.oy) / T) + 1;
+  const px = i => Math.round(view.ox + i * T), py = j => Math.round(view.oy + j * T);
+  for (let ty = y0; ty < y1; ty++) {
+    const Y0 = py(ty), H = py(ty + 1) - Y0;
+    for (let tx = x0; tx < x1; tx++) {
+      const X0 = px(tx), W = px(tx + 1) - X0, d = Math.hypot(tx * 10 + 5 - CX, ty * 10 + 5 - CY), h = hash2(tx, ty);
+      if (d <= R) {
+        const edge = d > R - 9, odd = (tx + ty) & 1;
+        ctx.fillStyle = edge ? (odd ? "#8c8a2c" : "#9c9a34") : (odd ? "#3f9a3d" : "#47a443"); ctx.fillRect(X0, Y0, W, H);   // الحافة عشب محروق
+        if (h < 0.16) { ctx.fillStyle = edge ? "#6e6a22" : "#2f7d30"; ctx.fillRect(X0 + ((W * 0.3) | 0), Y0 + ((H * 0.35) | 0), Math.max(1, (W * 0.15) | 0), Math.max(2, (H * 0.4) | 0)); }
+        else if (h > 0.985 && !edge) { ctx.fillStyle = h > 0.993 ? "#fff3a0" : "#ff8fc0"; ctx.fillRect(X0 + ((W * 0.4) | 0), Y0 + ((H * 0.4) | 0), Math.max(2, (W * 0.25) | 0), Math.max(2, (H * 0.25) | 0)); }
+      } else {
+        const v = Math.sin(tx * 0.55 + tm * 1.4) + Math.sin(ty * 0.7 - tm * 1.1) + Math.sin((tx + ty) * 0.4 + tm * 0.9) + (h - 0.5) * 0.8;
+        let k = Math.floor((v + 3.4) / 6.8 * LAVA.length); k = Math.max(0, Math.min(5, k));
+        if (d < R + 10) k = Math.min(5, k + 2);                    // حافة اللافا أسخن
+        ctx.fillStyle = LAVA[k]; ctx.fillRect(X0, Y0, W, H);
+      }
+    }
+  }
 }
 function drawRopes() {
   const bs = Math.max(3, Math.round(view.cell * 1.4));
@@ -941,11 +962,14 @@ function drawEnt(e) {
   const cx = X(e.x), cy = Y(e.y);
   const dx = Math.round(cx - px / 2), dy = Math.round(cy - px * 0.6 - bob);
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(Math.round(cx - px * 0.28), Math.round(cy + px * 0.34), Math.round(px * 0.56), Math.max(2, c));
+  const burning = e.alive && e.shield <= 0 && Math.hypot(e.x - CX, e.y - CY) > G.zoneR;
+  const spr = burning ? tinted(lookCanvas(e.look, frame), 0.35 + 0.3 * Math.sin(G.anim * 18)) : lookCanvas(e.look, frame);
   ctx.save();
+  if (burning) { ctx.shadowColor = "#ff2a10"; ctx.shadowBlur = 18 * view.dpr; }
   if (!e.alive) ctx.globalAlpha = 0.3;
   if (e.tele > 0 && Math.floor(G.anim * 20) % 2) ctx.globalAlpha = 0.45;
   const flip = e.vx < -8 || (Math.abs(e.vx) <= 8 && e.fx < 0);
-  if (flip) { ctx.translate(dx + px, dy); ctx.scale(-1, 1); ctx.drawImage(lookCanvas(e.look, frame), 0, 0, px, px); } else ctx.drawImage(lookCanvas(e.look, frame), dx, dy, px, px);
+  if (flip) { ctx.translate(dx + px, dy); ctx.scale(-1, 1); ctx.drawImage(spr, 0, 0, px, px); } else ctx.drawImage(spr, dx, dy, px, px);
   ctx.restore();
   if (!e.alive) return;
   // التأثيرات: درع + مؤشر توتر
@@ -977,6 +1001,29 @@ function render() {
   if (G.me.outT > 0 && G.me.alive) { ctx.strokeStyle = "rgba(255,40,40," + (0.25 + 0.5 * Math.min(1, G.me.outT / C.OUT_LIMIT)) + ")"; ctx.lineWidth = 14 * view.dpr; ctx.strokeRect(0, 0, view.w, view.h); }
   UI.hud();
 }
+
+/* ======================== الصوت (WebAudio مولّد، بلا ملفات) ======================== */
+const Sfx = {
+  ctx: null, noise: null, mute: false,
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      this.ctx = new AC(); const n = (this.ctx.sampleRate * 0.4) | 0, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() < 0.02 ? Math.random() * 2 - 1 : (Math.random() * 2 - 1) * 0.25;   // فحيح + طقطقة
+      this.noise = b;
+    } catch (e) { /* بدون صوت */ }
+  },
+  burn(vol) {
+    if (this.mute || !this.ctx || this.ctx.state !== "running") return;
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; s.playbackRate.value = 0.8 + Math.random() * 0.5; hp.type = "highpass"; hp.frequency.value = 1800 + Math.random() * 1500;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18 + Math.random() * 0.1);
+    s.connect(hp); hp.connect(g); g.connect(c.destination); s.start(t, Math.random() * 0.1); s.stop(t + 0.35);
+  }
+};
+try { Sfx.mute = localStorage.getItem("tr_mute") === "1"; } catch (e) {}
+["pointerdown", "touchend", "keydown"].forEach(ev => addEventListener(ev, () => Sfx.unlock(), { passive: true }));
 
 /* ======================== 8) الإدخال ======================== */
 addEventListener("keydown", e => {
@@ -1137,6 +1184,8 @@ function renderModal() {
 }
 $("shopBtn").addEventListener("click", () => openModal("shop"));
 $("invBtn").addEventListener("click", () => openModal("inv"));
+$("sndBtn").textContent = Sfx.mute ? "🔇" : "🔊";
+$("sndBtn").addEventListener("click", () => { Sfx.mute = !Sfx.mute; try { localStorage.setItem("tr_mute", Sfx.mute ? "1" : "0"); } catch (e) {} $("sndBtn").textContent = Sfx.mute ? "🔇" : "🔊"; });
 $("mClose").addEventListener("click", () => { show("menu"); UI.refreshMenu(); });
 
 /* ======================== 10) التشغيل ======================== */
